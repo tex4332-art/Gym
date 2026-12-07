@@ -219,7 +219,7 @@ function parseTarget(t) {
   return { sets: +m[1], min: +m[2], max: +(m[3] || m[2]) };
 }
 function incFor(id) {
-  if (/agachamento|peso-morto|leg-press|hack|hip-thrust/.test(id) && id !== 'agachamento-frontal') return 5;
+  // Regra do João: subir no máximo 2,5 kg de cada vez (halteres: 2 kg, que é o salto que existe)
   if (/halter|curl-halteres|curl-martelo|curl-concentrado|curl-inclinado|elevacoes-laterais|elevacoes-frontais|crucifixo|arnold|bulgaro/.test(id + ' ' + libName(id).toLowerCase())) return 2;
   return 2.5;
 }
