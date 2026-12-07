@@ -77,6 +77,12 @@
   .plan-day.run{border-left-color:#38bdf8}
   .hint{background:#3b2a12;border:1px solid #7c4a12;color:#fed7aa;border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
   .stack>*+*{margin-top:8px}
+  #picker{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end}
+  #picker .sheet{background:var(--card);width:100%;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  #picker .item{cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .sug{background:#13261a;border:1px solid #1f5130;color:#bbf7d0;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}
+  .sug .muted{color:#86efac;font-size:12px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -91,12 +97,43 @@ const PLAN_START = '2026-12-08';
 const DOW = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
 const DOW_SHORT = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 let uid = () => Math.random().toString(36).slice(2, 9);
-const ex = (name, target) => ({ id: uid(), name, target });
+
+// ===== Biblioteca de exercícios (id fixo = liga o histórico mesmo quando trocas de dia) =====
+const GROUPS = { peito:'Peito', triceps:'Tríceps', costas:'Costas', biceps:'Bíceps', ombros:'Ombros', pernas:'Pernas', core:'Core' };
+const LIB = [
+  ['supino-reto','Supino reto (barra)','peito'], ['supino-inclinado','Supino inclinado (barra)','peito'], ['supino-declinado','Supino declinado (barra)','peito'],
+  ['supino-halteres','Supino reto (halteres)','peito'], ['supino-inclinado-halteres','Supino inclinado (halteres)','peito'], ['supino-declinado-halteres','Supino declinado (halteres)','peito'],
+  ['crucifixo','Crucifixo (halteres)','peito'], ['crucifixo-inclinado','Crucifixo inclinado (halteres)','peito'], ['crossover','Aberturas / crossover','peito'],
+  ['peck-deck','Peck deck (máquina)','peito'], ['chest-press','Chest press (máquina)','peito'], ['flexoes','Flexões','peito'],
+  ['dips','Paralelas (dips)','triceps'], ['triceps-corda','Tríceps na polia (corda)','triceps'], ['triceps-barra','Tríceps na polia (barra)','triceps'],
+  ['triceps-testa','Tríceps testa (barra EZ)','triceps'], ['triceps-frances','Tríceps francês (halter)','triceps'], ['triceps-coice','Tríceps coice (halter)','triceps'],
+  ['supino-fechado','Supino pegada fechada','triceps'], ['fundos-banco','Fundos no banco','triceps'], ['triceps-unilateral','Tríceps unilateral na polia','triceps'],
+  ['peso-morto','Peso morto','costas'], ['elevacoes','Elevações (pull-ups)','costas'], ['remada-barra','Remada com barra','costas'],
+  ['remada-halter','Remada unilateral (halter)','costas'], ['remada-sentado','Remada sentado (polia)','costas'], ['remada-t','Remada T','costas'],
+  ['puxada-frente','Puxada à frente','costas'], ['puxada-fechada','Puxada pegada fechada','costas'], ['pullover','Pullover na polia','costas'],
+  ['hiperextensoes','Hiperextensões lombares','costas'],
+  ['curl-barra','Curl com barra','biceps'], ['curl-halteres','Curl alternado (halteres)','biceps'], ['curl-martelo','Curl martelo','biceps'],
+  ['curl-scott','Curl Scott','biceps'], ['curl-polia','Curl na polia','biceps'], ['curl-concentrado','Curl concentrado','biceps'], ['curl-inclinado','Curl inclinado (halteres)','biceps'],
+  ['press-militar','Press militar (barra)','ombros'], ['press-halteres','Press de ombros (halteres)','ombros'], ['arnold','Arnold press','ombros'],
+  ['elevacoes-laterais','Elevações laterais','ombros'], ['elevacoes-frontais','Elevações frontais','ombros'], ['face-pull','Face pull','ombros'],
+  ['crucifixo-invertido','Crucifixo invertido','ombros'], ['encolhimentos','Encolhimentos (trapézio)','ombros'],
+  ['agachamento','Agachamento (barra)','pernas'], ['agachamento-frontal','Agachamento frontal','pernas'], ['hack','Hack squat','pernas'],
+  ['leg-press','Leg press','pernas'], ['peso-morto-romeno','Peso morto romeno','pernas'], ['afundos','Afundos (lunges)','pernas'],
+  ['bulgaro','Agachamento búlgaro','pernas'], ['extensao-pernas','Extensão de pernas','pernas'], ['curl-femoral','Curl femoral (máquina)','pernas'],
+  ['hip-thrust','Hip thrust','pernas'], ['gemeos-pe','Gémeos em pé','pernas'], ['gemeos-sentado','Gémeos sentado','pernas'],
+  ['prancha','Prancha','core'], ['ab-roda','Ab wheel / roda','core'], ['elevacao-pernas','Elevação de pernas','core'],
+  ['crunch-polia','Crunch na polia','core'], ['bicicleta','Abdominais bicicleta','core'],
+].map(([id,name,group]) => ({ id, name, group }));
+const libAll = () => LIB.concat(DB?.custom || []);
+const libGet = id => libAll().find(x => x.id === id);
+const libName = id => libGet(id)?.name || 'Exercício removido';
+const libByName = n => LIB.find(x => x.name === n);
+const ex = (name, target) => ({ id: libByName(name).id, name, target });
 
 // Plano inicial (PROPOSTA — para ajustarmos juntos). Índice = dia da semana (0 = domingo).
 function defaultPlan() {
   return {
-    version: 2,
+    version: 3,
     start: PLAN_START,
     days: {
       1: { type:'gym', title:'Pernas', exercises:[
@@ -113,7 +150,7 @@ function defaultPlan() {
         ex('Paralelas (dips)','3 × máx'),
         ex('Tríceps na polia (corda)','3 × 12'),
         ex('Tríceps testa (barra EZ)','3 × 10')]},
-      3: { type:'run', title:'Corrida leve 5 km', notes:'5 km em ritmo baixo, só para manter. Deves conseguir falar enquanto corres.', exercises:[] },
+      3: { type:'run', title:'Corrida leve 5 km', notes:'5 km em ritmo baixo, só para manter (fixo até abril). Deves conseguir falar enquanto corres.', exercises:[] },
       4: { type:'gym', title:'Costas e Bíceps', exercises:[
         ex('Peso morto','4 × 5'),
         ex('Elevações (pull-ups)','4 × máx'),
@@ -122,15 +159,28 @@ function defaultPlan() {
         ex('Curl com barra','3 × 10'),
         ex('Curl martelo','3 × 12')]},
       5: { type:'rest', title:'Descanso', notes:'Dia livre. Opcional: 15 min de mobilidade.', exercises:[] },
-      6: { type:'run', title:'Corrida leve 5 km', notes:'5 km em ritmo baixo, só para manter.', exercises:[] },
+      6: { type:'run', title:'Corrida leve 5 km', notes:'5 km em ritmo baixo, só para manter (fixo até abril).', exercises:[] },
       0: { type:'rest', title:'Descanso', notes:'Recuperar para a semana. Amanhã é dia de pernas.', exercises:[] },
     }
   };
 }
 
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.plan) { if ((d.plan.version||1) < 2) d.plan = defaultPlan(); return d; } } catch(e) {}
-  return { plan: defaultPlan(), sessions: {}, weights: [], runs: [] };
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && d.plan) {
+      d.custom ||= [];
+      if ((d.plan.version||1) < 3) {
+        // migração: ligar registos antigos aos ids da biblioteca pelo nome
+        const map = {};
+        for (const p of Object.values(d.plan.days)) for (const e of p.exercises) { const l = libByName(e.name); if (l) map[e.id] = l.id; }
+        for (const ses of Object.values(d.sessions || {})) for (const k of Object.keys(ses.sets || {})) if (map[k] && map[k] !== k) { ses.sets[map[k]] = (ses.sets[map[k]] || []).concat(ses.sets[k]); delete ses.sets[k]; }
+        d.plan = defaultPlan();
+      }
+      return d;
+    }
+  } catch(e) {}
+  return { plan: defaultPlan(), sessions: {}, weights: [], runs: [], custom: [] };
 }
 let DB = load();
 const save = () => localStorage.setItem(KEY, JSON.stringify(DB));
@@ -154,6 +204,79 @@ function lastSetsFor(exId, before) {
   for (const d of dates) { const s = DB.sessions[d].sets?.[exId]; if (s && s.length) return { date:d, sets:s }; }
   return null;
 }
+// Exercícios do dia, com as trocas feitas só nesse dia
+function dayExercises(d) {
+  const sw = DB.sessions[d]?.swaps || {};
+  return planDay(d).exercises.map(e => sw[e.id] ? { id: sw[e.id], name: libName(sw[e.id]), target: /máx/.test(e.target) ? '3 × 10-12' : e.target, orig: e.id } : { ...e, name: libName(e.id) });
+}
+
+/* ===== Sugestões (progressão dupla) ===== */
+const SUGGEST_FROM = addDaysRaw(PLAN_START, 31); // ~1 mês de registos: 8 jan 2027
+function addDaysRaw(s, n) { const [y,m,d] = s.split('-').map(Number); const t = new Date(y, m-1, d+n); return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`; }
+function parseTarget(t) {
+  const m = String(t).match(/(\d+)\s*[×x]\s*(\d+)(?:\s*-\s*(\d+))?/i);
+  if (!m) { const k = String(t).match(/(\d+)\s*[×x]/); return { sets: k ? +k[1] : 3, min: null, max: null }; }
+  return { sets: +m[1], min: +m[2], max: +(m[3] || m[2]) };
+}
+function incFor(id) {
+  if (/agachamento|peso-morto|leg-press|hack|hip-thrust/.test(id) && id !== 'agachamento-frontal') return 5;
+  if (/halter|curl-halteres|curl-martelo|curl-concentrado|curl-inclinado|elevacoes-laterais|elevacoes-frontais|crucifixo|arnold|bulgaro/.test(id + ' ' + libName(id).toLowerCase())) return 2;
+  return 2.5;
+}
+const roundTo = (v, step) => Math.round(v / step) * step;
+function suggestFor(e, d) {
+  if (d < SUGGEST_FROM) return null;
+  const last = lastSetsFor(e.id, d); if (!last) return null;
+  const t = parseTarget(e.target), ls = last.sets;
+  const work = ls.filter(s => s.kg != null);
+  const out = [];
+  if (!work.length) { // peso corporal: +1 rep por série
+    for (let i = 0; i < t.sets; i++) out.push({ kg: null, reps: (ls[i] || ls[ls.length-1]).reps + 1 });
+    return { sets: out, why: 'Peso corporal: tenta +1 repetição em cada série.' };
+  }
+  const W = Math.max(...work.map(s => s.kg));
+  const top = work.filter(s => s.kg === W);
+  const inc = incFor(e.id), step = inc === 2 ? 1 : 1.25;
+  let kg = W, reps, why;
+  if (t.min == null) { reps = Math.min(...top.map(s => s.reps)) + 1; why = 'Mesmo peso, +1 repetição.'; }
+  else if (top.length >= t.sets && top.every(s => s.reps >= t.max)) { kg = W + inc; reps = t.min; why = `Fizeste ${t.max} reps em todas as séries: sobe ${fmtKg(inc)} kg.`; }
+  else if (top.every(s => s.reps >= t.min)) { reps = Math.min(t.max, Math.min(...top.map(s => s.reps)) + 1); why = `Mantém ${fmtKg(W)} kg e tenta chegar às ${t.max} reps.`; }
+  else if (top.reduce((a,s) => a + s.reps, 0) / top.length < t.min - 1) { kg = roundTo(W * 0.95, step); reps = t.min; why = 'Ficaste abaixo das reps alvo: baixa um pouco o peso.'; }
+  else { reps = t.min; why = `Mantém ${fmtKg(W)} kg até fazeres ${t.min} reps em todas as séries.`; }
+  for (let i = 0; i < t.sets; i++) out.push({ kg, reps });
+  return { sets: out, why };
+}
+
+/* ===== Escolher exercício da biblioteca ===== */
+let pickCb = null, pickGroup = null;
+function openPicker(group, title, cb) { pickCb = cb; pickGroup = group || 'peito'; drawPicker(title); }
+function drawPicker(title) {
+  let el = document.getElementById('picker');
+  if (!el) { el = document.createElement('div'); el.id = 'picker'; document.body.appendChild(el); }
+  const items = libAll().filter(x => x.group === pickGroup);
+  el.innerHTML = `<div class="sheet"><div class="row" style="justify-content:space-between"><b>${esc(title || 'Escolher exercício')}</b><button class="ghost" onclick="closePicker()">✕</button></div>
+    <div class="chips">${Object.entries(GROUPS).map(([g,n]) => `<button class="small ${g===pickGroup?'acc':''}" onclick="pickGroup='${g}';drawPicker(document.getElementById('picker').dataset.title)">${n}</button>`).join('')}</div>
+    <div class="list">${items.map(x => `<div class="item" onclick="choose('${x.id}')"><span>${esc(x.name)}</span><span class="muted">›</span></div>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><input id="pickNew" placeholder="Outro exercício (nome)"><button onclick="addCustom()">+ Criar</button></div></div>`;
+  el.dataset.title = title || '';
+}
+function closePicker() { document.getElementById('picker')?.remove(); pickCb = null; }
+function choose(id) { const cb = pickCb; closePicker(); cb && cb(id); }
+function addCustom() {
+  const n = document.getElementById('pickNew').value.trim(); if (!n) return;
+  const id = 'c-' + uid(); DB.custom.push({ id, name: n, group: pickGroup }); save(); choose(id);
+}
+const groupOf = id => libGet(id)?.group;
+function swapEx(origId) {
+  const cur = dayExercises(viewDate).find(e => (e.orig || e.id) === origId);
+  openPicker(groupOf(cur.id), `Trocar ${cur.name}`, id => {
+    const s = session(viewDate); s.swaps ||= {};
+    if (id === origId) delete s.swaps[origId]; else s.swaps[origId] = id;
+    save(); alertMsg('Trocado só para este dia ✓'); render();
+  });
+}
+function undoSwap(origId) { const s = session(viewDate); delete s.swaps[origId]; save(); render(); }
+
 const setsStr = sets => sets.map(s => `${s.reps}×${s.kg != null ? fmtKg(s.kg)+'kg' : 'PC'}`).join(' · ');
 
 function paceStr(km, secs) {
@@ -194,7 +317,7 @@ function openDay(d) { viewDate = d; go('hoje'); }
 function renderHub() {
   const t = today(), tm = addDays(t, 1), pd = planDay(t), pdT = planDay(tm), ses = DB.sessions[t];
   const started = t >= DB.plan.start;
-  const nEx = pd.exercises.length, nLogged = pd.exercises.filter(e => ses?.sets?.[e.id]?.length).length;
+  const dex = dayExercises(t), nEx = dex.length, nLogged = dex.filter(e => ses?.sets?.[e.id]?.length).length;
   const ranToday = DB.runs.some(r => r.date === t);
   const rs = runStats(), ws = weekStart();
   const gymDays = Object.values(DB.plan.days).filter(p => p.type === 'gym').length;
@@ -219,7 +342,7 @@ function renderHub() {
     <div class="tile wide" onclick="openDay('${tm}')">
       <div class="k">Amanhã · ${DOW[fromIso(tm).getDay()]}</div>
       <div class="row" style="justify-content:space-between"><div class="v" style="font-size:20px">${esc(pdT.title)}</div><span class="tag">${typeLbl(pdT)}</span></div>
-      <div class="s">${pdT.exercises.length ? pdT.exercises.slice(0,3).map(e => esc(e.name)).join(' · ') + (pdT.exercises.length > 3 ? ' …' : '') : esc(pdT.notes || '')}</div>
+      <div class="s">${pdT.exercises.length ? pdT.exercises.slice(0,3).map(e => esc(libName(e.id))).join(' · ') + (pdT.exercises.length > 3 ? ' …' : '') : esc(pdT.notes || '')}</div>
     </div>
   </div>
   <div class="sec">Esta semana</div>
@@ -266,23 +389,29 @@ function renderHoje() {
 
   if (pd.type === 'run') h += runFormHtml(d, true);
 
-  for (const e of pd.exercises) {
+  if (pd.type === 'gym' && d < SUGGEST_FROM && d >= DB.plan.start) h += `<div class="muted" style="margin:4px 2px">Primeiro mês: regista tu os pesos. A partir de ${fmtDate(SUGGEST_FROM).toLowerCase()} a app passa a sugerir o peso e as reps de cada série.</div>`;
+  for (const e of dayExercises(d)) {
     const sets = ses?.sets?.[e.id] || [];
     const last = lastSetsFor(e.id, d);
-    const lastKg = sets.length ? sets[sets.length-1].kg : last ? last.sets[0].kg : '';
-    const lastReps = sets.length ? sets[sets.length-1].reps : '';
+    const sug = suggestFor(e, d);
+    const next = sug ? (sug.sets[sets.length] || sug.sets[sug.sets.length-1]) : null;
+    const lastKg = next ? next.kg : sets.length ? sets[sets.length-1].kg : last ? last.sets[0].kg : '';
+    const lastReps = next ? next.reps : sets.length ? sets[sets.length-1].reps : '';
+    const oid = e.orig || e.id;
     h += `<div class="card ex">
       <div class="row" style="justify-content:space-between"><h3>${esc(e.name)}</h3><span class="tgt">${esc(e.target)}</span></div>
+      <div class="row" style="gap:6px;margin-top:6px">${e.orig ? `<span class="tag">trocado (era ${esc(libName(e.orig))})</span><button class="small ghost" onclick="undoSwap('${e.orig}')">desfazer</button>` : ''}<span style="flex:1"></span><button class="small" onclick="swapEx('${oid}')">⇄ Trocar</button></div>
+      ${sug ? `<div class="sug"><b>Sugestão:</b> ${sug.sets.map((x,i) => `S${i+1} ${x.kg != null ? fmtKg(x.kg)+' kg' : 'PC'} × ${x.reps}`).join(' · ')}<div class="muted">${esc(sug.why)}</div></div>` : ''}
       ${last ? `<div class="last">Última vez (${fmtShort(last.date)}): ${setsStr(last.sets)}</div>` : ''}
       <ul class="sets">${sets.map((s,i) => `<li><span class="n">${i+1}</span><span class="v">${s.reps} reps × ${s.kg != null ? fmtKg(s.kg)+' kg' : 'peso corporal'}</span><button class="ghost" onclick="delSet('${e.id}',${i})">✕</button></li>`).join('')}</ul>
       <div class="row add">
-        <div style="flex:1"><div class="lbl">kg</div><input id="kg-${e.id}" inputmode="decimal" placeholder="kg" value="${lastKg ?? ''}"></div>
+        <div style="flex:1"><div class="lbl">kg</div><input id="kg-${e.id}" inputmode="decimal" placeholder="kg" value="${lastKg != null && lastKg !== '' ? fmtKg(lastKg).replace(/\s/g,'') : ''}"></div>
         <div style="flex:1"><div class="lbl">reps</div><input id="rp-${e.id}" inputmode="numeric" placeholder="reps" value="${lastReps}"></div>
         <div><div class="lbl">&nbsp;</div><button class="acc" onclick="addSet('${e.id}')">+ Série</button></div>
       </div></div>`;
   }
 
-  if (pd.type !== 'rest' || pd.exercises.length) {
+  if (pd.type !== 'rest' || dayExercises(d).length) {
     h += `<div class="card stack"><div class="lbl">Notas do treino</div>
       <textarea id="sesNotes" placeholder="Como correu? Energia, dores, etc." onchange="setNotes(this.value)">${esc(ses?.notes)}</textarea>
       ${ses?.done ? `<button style="width:100%" onclick="toggleDone()">Marcar como não concluído</button>` : `<button class="ok" style="width:100%" onclick="toggleDone()">✓ Terminar treino</button>`}
@@ -462,7 +591,7 @@ async function importStrava(files) {
 let editDay = null;
 function renderPlano() {
   const order = [1,2,3,4,5,6,0];
-  let h = `<div class="hint">Plano inicial proposto pelo Claude. Toca num dia para o editar (nome, tipo, exercícios, séries × reps).</div>`;
+  let h = `<div class="hint">Plano inicial proposto pelo Claude. Toca num dia para o editar. Os exercícios vêm da biblioteca (podes criar novos). Para trocar só num dia, usa ⇄ Trocar no ecrã do treino.</div>`;
   for (const i of order) {
     const p = DB.plan.days[i];
     if (editDay === i) { h += planEditor(i, p); continue; }
@@ -470,7 +599,7 @@ function renderPlano() {
       <div class="row" style="justify-content:space-between"><b>${DOW[i][0].toUpperCase()+DOW[i].slice(1)}</b><span class="tag">${p.type==='gym'?'Ginásio':p.type==='run'?'Corrida':'Descanso'}</span></div>
       <div style="font-size:18px;margin:4px 0">${esc(p.title)}</div>
       ${p.notes ? `<div class="muted">${esc(p.notes)}</div>` : ''}
-      <div>${p.exercises.map(e => `<span class="pill">${esc(e.name)} · ${esc(e.target)}</span>`).join('')}</div></div>`;
+      <div>${p.exercises.map(e => `<span class="pill">${esc(libName(e.id))} · ${esc(e.target)}</span>`).join('')}</div></div>`;
   }
   h += `<div class="card stack"><div class="lbl">Cópia de segurança (os dados ficam só neste telemóvel)</div>
     <button style="width:100%" onclick="exportData()">⬇️ Exportar dados (ficheiro)</button>
@@ -485,9 +614,9 @@ function planEditor(i, p) {
     <select id="pdType"><option value="gym" ${p.type==='gym'?'selected':''}>Ginásio</option><option value="run" ${p.type==='run'?'selected':''}>Corrida</option><option value="rest" ${p.type==='rest'?'selected':''}>Descanso</option></select>
     <textarea id="pdNotes" placeholder="Notas (opcional)">${esc(p.notes)}</textarea>
     <div class="lbl">Exercícios</div>
-    ${p.exercises.map((e,k) => `<div class="row"><input data-exn="${k}" value="${esc(e.name)}" style="flex:2"><input data-ext="${k}" value="${esc(e.target)}" style="flex:1">
+    ${p.exercises.map((e,k) => `<div class="row"><button class="small" style="flex:2;text-align:left;white-space:normal" onclick="replaceEx(${i},${k})">${esc(libName(e.id))} ⇄</button><input data-ext="${k}" value="${esc(e.target)}" style="flex:1">
       <button class="ghost" onclick="moveEx(${i},${k},-1)">↑</button><button class="ghost" onclick="delEx(${i},${k})">✕</button></div>`).join('')}
-    <div class="row"><input id="newExN" placeholder="Novo exercício" style="flex:2"><input id="newExT" placeholder="3 × 10" style="flex:1"><button onclick="addEx(${i})">+</button></div>
+    <div class="row"><input id="newExT" placeholder="Séries × reps (ex.: 3 × 10)" style="flex:1"><button onclick="addEx(${i})">+ Adicionar da biblioteca</button></div>
     <div class="row"><button class="acc" style="flex:1" onclick="savePlanDay(${i})">Guardar</button><button style="flex:1" onclick="editDay=null;render()">Cancelar</button></div></div>`;
 }
 function collectDay(i) {
@@ -495,15 +624,17 @@ function collectDay(i) {
   p.title = document.getElementById('pdTitle').value.trim() || p.title;
   p.type = document.getElementById('pdType').value;
   p.notes = document.getElementById('pdNotes').value.trim();
-  p.exercises.forEach((e,k) => {
-    e.name = document.querySelector(`[data-exn="${k}"]`).value.trim() || e.name;
-    e.target = document.querySelector(`[data-ext="${k}"]`).value.trim();
-  });
+  p.exercises.forEach((e,k) => { e.target = document.querySelector(`[data-ext="${k}"]`).value.trim(); });
 }
 function addEx(i) {
   collectDay(i);
-  const n = document.getElementById('newExN').value.trim(); if (!n) return;
-  DB.plan.days[i].exercises.push(ex(n, document.getElementById('newExT').value.trim() || '3 × 10')); save(); render();
+  const t = document.getElementById('newExT').value.trim() || '3 × 10';
+  const g = groupOf(DB.plan.days[i].exercises[0]?.id) || 'peito';
+  openPicker(g, 'Adicionar exercício', id => { DB.plan.days[i].exercises.push({ id, name: libName(id), target: t }); save(); render(); });
+}
+function replaceEx(i,k) {
+  collectDay(i); const e = DB.plan.days[i].exercises[k];
+  openPicker(groupOf(e.id), 'Trocar no plano', id => { e.id = id; e.name = libName(id); save(); render(); });
 }
 function delEx(i,k) { collectDay(i); DB.plan.days[i].exercises.splice(k,1); save(); render(); }
 function moveEx(i,k,d) { collectDay(i); const a = DB.plan.days[i].exercises; if (k+d < 0) return; [a[k], a[k+d]] = [a[k+d], a[k]]; save(); render(); }
@@ -521,7 +652,7 @@ function importData(f) {
 
 /* ===================== HISTÓRICO ===================== */
 function allExercises() {
-  const m = {}; for (const [i,p] of Object.entries(DB.plan.days)) for (const e of p.exercises) m[e.id] = { ...e, day:+i }; return m;
+  const m = {}; for (const x of libAll()) m[x.id] = x; return m;
 }
 function renderHist() {
   const exs = allExercises();
