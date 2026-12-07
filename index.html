@@ -492,13 +492,21 @@ function trend(vals) {
 }
 const arrow = (a, b) => b == null ? '' : a > b + 0.01 ? '<span class="up">▲</span>' : a < b - 0.01 ? '<span class="down">▼</span>' : '<span class="muted">=</span>';
 function renderEvo() {
-  const logged = libAll().filter(x => Object.values(DB.sessions).some(s => s.sets?.[x.id]?.length));
-  if (evoId !== '__run' && (!evoId || !logged.some(x => x.id === evoId))) evoId = logged[0]?.id || (DB.runs.length ? '__run' : null);
-  let h = `<div class="card"><div class="lbl">Exercício</div><select onchange="evoId=this.value;render()">
-    ${logged.map(x => `<option value="${x.id}" ${x.id===evoId?'selected':''}>${esc(x.name)}</option>`).join('')}
-    <option value="__run" ${evoId==='__run'?'selected':''}>🏃 Corrida</option></select></div>`;
+  const hasLog = id => Object.values(DB.sessions).some(s => s.sets?.[id]?.length);
+  // Todos os exercícios do plano (por dia), mais outros que já registaste (trocas)
+  const groups = [], seen = new Set();
+  for (const i of [1,2,3,4,5,6,0]) { const p = DB.plan.days[i]; if (!p.exercises.length) continue;
+    groups.push({ label: `${DOW_SHORT[i]} · ${p.title}`, ids: p.exercises.map(e => e.id) }); p.exercises.forEach(e => seen.add(e.id)); }
+  const extra = libAll().filter(x => !seen.has(x.id) && hasLog(x.id)).map(x => x.id);
+  if (extra.length) groups.push({ label: 'Outros (trocas)', ids: extra });
+  const allIds = groups.flatMap(g => g.ids);
+  if (evoId !== '__run' && !allIds.includes(evoId)) evoId = allIds.find(hasLog) || allIds[0] || '__run';
+  let h = `<div class="card"><div class="lbl">Escolhe o exercício (ou a corrida)</div><select onchange="evoId=this.value;render()">
+    <option value="__run" ${evoId==='__run'?'selected':''}>🏃 Corrida</option>
+    ${groups.map(g => `<optgroup label="${esc(g.label)}">${g.ids.map(id => `<option value="${id}" ${id===evoId?'selected':''}>${esc(libName(id))}${hasLog(id) ? '' : ' (sem registos)'}</option>`).join('')}</optgroup>`).join('')}
+    </select></div>`;
   if (evoId === '__run') { $app.innerHTML = h + runEvoHtml(); return; }
-  if (!evoId) { $app.innerHTML = h + '<div class="card muted">Ainda não há treinos registados. Depois do primeiro treino aparece aqui a tua evolução, treino a treino.</div>'; return; }
+  if (!hasLog(evoId)) { $app.innerHTML = h + `<div class="card muted">Ainda não registaste ${esc(libName(evoId))}. Depois do primeiro treino aparece aqui a tua evolução, treino a treino.</div>`; return; }
   const hist = exHistory(evoId), bw = hist.every(x => x.maxKg == null);
   const vals = hist.map(x => bw ? x.reps : x.e1rm);
   const tr = trend(vals);
