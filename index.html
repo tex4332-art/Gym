@@ -77,6 +77,11 @@
   .plan-day.run{border-left-color:#38bdf8}
   .hint{background:#3b2a12;border:1px solid #7c4a12;color:#fed7aa;border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
   .stack>*+*{margin-top:8px}
+  .prev{background:#1a1206;border:1px solid #5a3410;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}
+  .prev b{color:#fdba74}
+  .prevsets{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:4px}
+  .up{color:#4ade80} .down{color:#f87171}
+  svg.chart{height:auto}
   #picker{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end}
   #picker .sheet{background:var(--card);width:100%;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
   #picker .item{cursor:pointer}
@@ -296,12 +301,12 @@ const $app = document.getElementById('app');
 function go(t) {
   tab = t;
   document.getElementById('back').style.display = t === 'hub' ? 'none' : '';
-  document.getElementById('hTitle').textContent = ({ hub:'Gym', hoje:'Treino', corrida:'Corrida', peso:'Peso', plano:'Plano', hist:'Histórico' })[t];
+  document.getElementById('hTitle').textContent = ({ hub:'Gym', hoje:'Treino', corrida:'Corrida', peso:'Peso', plano:'Plano', hist:'Histórico', evo:'Evolução' })[t];
   render(); window.scrollTo(0,0);
 }
 
 function render() {
-  ({ hub: renderHub, hoje: renderHoje, corrida: renderCorrida, peso: renderPeso, plano: renderPlano, hist: renderHist })[tab]();
+  ({ hub: renderHub, hoje: renderHoje, corrida: renderCorrida, peso: renderPeso, plano: renderPlano, hist: renderHist, evo: renderEvo })[tab]();
 }
 
 
@@ -363,8 +368,9 @@ function renderHub() {
     <div class="tile" onclick="${lastSes ? `openDay('${lastSes}')` : `go('hist')`}"><div class="k">Último treino</div><div class="v" style="font-size:18px">${lastSes ? esc(planDay(lastSes).title) : '—'}</div><div class="s">${lastSes ? fmtShort(lastSes) : 'ainda nenhum'}</div></div>
   </div>
   <div class="grid">
+    <div class="tile link wide" onclick="evoId=null;go('evo')"><span>📈</span>Evolução (gráficos treino a treino)</div>
     <div class="tile link" onclick="go('plano')"><span>📋</span>Plano</div>
-    <div class="tile link" onclick="go('hist')"><span>📈</span>Histórico</div>
+    <div class="tile link" onclick="go('hist')"><span>🗂️</span>Histórico</div>
     <div class="tile link" onclick="go('corrida')"><span>🏃</span>Corrida</div>
     <div class="tile link" onclick="go('peso')"><span>⚖️</span>Peso</div>
   </div>`;
@@ -402,7 +408,8 @@ function renderHoje() {
       <div class="row" style="justify-content:space-between"><h3>${esc(e.name)}</h3><span class="tgt">${esc(e.target)}</span></div>
       <div class="row" style="gap:6px;margin-top:6px">${e.orig ? `<span class="tag">trocado (era ${esc(libName(e.orig))})</span><button class="small ghost" onclick="undoSwap('${e.orig}')">desfazer</button>` : ''}<span style="flex:1"></span><button class="small" onclick="swapEx('${oid}')">⇄ Trocar</button></div>
       ${sug ? `<div class="sug"><b>Sugestão:</b> ${sug.sets.map((x,i) => `S${i+1} ${x.kg != null ? fmtKg(x.kg)+' kg' : 'PC'} × ${x.reps}`).join(' · ')}<div class="muted">${esc(sug.why)}</div></div>` : ''}
-      ${last ? `<div class="last">Última vez (${fmtShort(last.date)}): ${setsStr(last.sets)}</div>` : ''}
+      ${last ? `<div class="prev"><div class="row" style="justify-content:space-between"><b>Treino anterior · ${fmtShort(last.date)}</b><button class="small ghost" onclick="openEvo('${e.id}')">📈 Evolução</button></div>
+        <div class="prevsets">${last.sets.map((x,i) => `<span>S${i+1} <b>${x.kg != null ? fmtKg(x.kg)+' kg' : 'PC'}</b> × ${x.reps}</span>`).join('')}</div></div>` : `<div class="last">Primeira vez neste exercício. Na próxima vais ver aqui o que fizeste hoje.</div>`}
       <ul class="sets">${sets.map((s,i) => `<li><span class="n">${i+1}</span><span class="v">${s.reps} reps × ${s.kg != null ? fmtKg(s.kg)+' kg' : 'peso corporal'}</span><button class="ghost" onclick="delSet('${e.id}',${i})">✕</button></li>`).join('')}</ul>
       <div class="row add">
         <div style="flex:1"><div class="lbl">kg</div><input id="kg-${e.id}" inputmode="decimal" placeholder="kg" value="${lastKg != null && lastKg !== '' ? fmtKg(lastKg).replace(/\s/g,'') : ''}"></div>
@@ -443,18 +450,82 @@ function saveWeight(date, v) {
   DB.weights = DB.weights.filter(x => x.date !== date); DB.weights.push({ date, kg });
   DB.weights.sort((a,b) => a.date.localeCompare(b.date)); save(); alertMsg('Peso guardado ✓'); render();
 }
-function chart(points, unit) {
+function chart(points, opts = {}) {
   if (points.length < 2) return '<div class="muted">O gráfico aparece quando tiveres 2 ou mais registos.</div>';
-  const W = 320, H = 150, P = 24;
-  const ys = points.map(p => p.y), min = Math.min(...ys), max = Math.max(...ys), span = (max - min) || 1;
-  const x = i => P + i * (W - 2*P) / (points.length - 1), y = v => H - P - (v - min) * (H - 2*P) / span;
+  const W = 340, H = 170, L = 34, R = 10, T = 12, B = 22;
+  const ys = points.map(p => p.y); let min = Math.min(...ys), max = Math.max(...ys);
+  if (max === min) { max += 1; min -= 1; }
+  const x = i => L + i * (W - L - R) / (points.length - 1), y = v => T + (max - v) * (H - T - B) / (max - min);
   const path = points.map((p,i) => `${i?'L':'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <path d="${path}" fill="none" stroke="#f97316" stroke-width="2.5"/>
-    ${points.map((p,i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="3" fill="#f97316"/>`).join('')}
-    <text x="4" y="${y(max)+4}" fill="#9ca3af" font-size="10">${fmtKg(max)}</text>
-    <text x="4" y="${y(min)+4}" fill="#9ca3af" font-size="10">${fmtKg(min)}</text></svg>`;
+  const area = path + ` L${x(points.length-1)},${H-B} L${x(0)},${H-B} Z`;
+  const f = opts.fmt || fmtKg, every = Math.ceil(points.length / 8);
+  const grid = [max, (max+min)/2, min].map(v => `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#262626"/><text x="${L-5}" y="${y(v)+3}" text-anchor="end" fill="#a3a3a3" font-size="10">${f(v)}</text>`).join('');
+  const xl = points.map((p,i) => (i % every === 0 || i === points.length-1) ? `<text x="${x(i)}" y="${H-6}" text-anchor="middle" fill="#a3a3a3" font-size="10">${esc(p.label ?? i+1)}</text>` : '').join('');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${grid}
+    <path d="${area}" fill="#f97316" opacity=".12"/><path d="${path}" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linejoin="round"/>
+    ${points.map((p,i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="3.5" fill="#000" stroke="#f97316" stroke-width="2"/>`).join('')}${xl}</svg>`;
 }
+
+/* ===================== EVOLUÇÃO ===================== */
+let evoId = null;
+function openEvo(id) { evoId = id; go('evo'); }
+function exHistory(id) {
+  return Object.keys(DB.sessions).sort().map(d => ({ d, sets: DB.sessions[d].sets?.[id] || [] })).filter(x => x.sets.length).map(x => {
+    const w = x.sets.filter(s => s.kg != null);
+    const maxKg = w.length ? Math.max(...w.map(s => s.kg)) : null;
+    // desempenho médio das séries (Epley): sobe se levantas mais peso OU fazes mais reps com o mesmo peso
+    const e1rm = w.length ? w.reduce((a,s) => a + s.kg * (1 + s.reps / 30), 0) / w.length : null;
+    const vol = w.reduce((a,s) => a + s.kg * s.reps, 0);
+    const reps = x.sets.reduce((a,s) => a + s.reps, 0);
+    return { ...x, maxKg, e1rm, vol, reps };
+  });
+}
+function trend(vals) {
+  if (vals.length < 2) return { txt: 'Ainda poucos treinos para ver a tendência.', cls: '' };
+  const n = Math.min(3, Math.floor(vals.length / 2)) || 1;
+  const avg = a => a.reduce((x,y) => x + y, 0) / a.length;
+  const a = avg(vals.slice(-n)), b = avg(vals.slice(-2*n, -n).length ? vals.slice(-2*n, -n) : vals.slice(0, 1));
+  const pct = (a - b) / b * 100;
+  if (pct > 1.5) return { txt: `📈 A evoluir (+${pct.toFixed(1).replace('.', ',')}% nos últimos treinos)`, cls: 'up' };
+  if (pct < -1.5) return { txt: `📉 A descer (${pct.toFixed(1).replace('.', ',')}% nos últimos treinos)`, cls: 'down' };
+  return { txt: '➡️ Estável nos últimos treinos', cls: '' };
+}
+const arrow = (a, b) => b == null ? '' : a > b + 0.01 ? '<span class="up">▲</span>' : a < b - 0.01 ? '<span class="down">▼</span>' : '<span class="muted">=</span>';
+function renderEvo() {
+  const logged = libAll().filter(x => Object.values(DB.sessions).some(s => s.sets?.[x.id]?.length));
+  if (evoId !== '__run' && (!evoId || !logged.some(x => x.id === evoId))) evoId = logged[0]?.id || (DB.runs.length ? '__run' : null);
+  let h = `<div class="card"><div class="lbl">Exercício</div><select onchange="evoId=this.value;render()">
+    ${logged.map(x => `<option value="${x.id}" ${x.id===evoId?'selected':''}>${esc(x.name)}</option>`).join('')}
+    <option value="__run" ${evoId==='__run'?'selected':''}>🏃 Corrida</option></select></div>`;
+  if (evoId === '__run') { $app.innerHTML = h + runEvoHtml(); return; }
+  if (!evoId) { $app.innerHTML = h + '<div class="card muted">Ainda não há treinos registados. Depois do primeiro treino aparece aqui a tua evolução, treino a treino.</div>'; return; }
+  const hist = exHistory(evoId), bw = hist.every(x => x.maxKg == null);
+  const vals = hist.map(x => bw ? x.reps : x.e1rm);
+  const tr = trend(vals);
+  h += `<div class="card"><div class="title" style="font-size:20px">${esc(libName(evoId))}</div><div class="${tr.cls}" style="margin:4px 0 8px">${tr.txt}</div>
+    <div class="lbl">${bw ? 'Total de repetições por treino' : 'Peso máximo por treino (kg)'}</div>
+    ${chart(hist.map((x,i) => ({ y: bw ? x.reps : x.maxKg, label: 'T' + (i+1) })))}
+    ${!bw && hist.length >= 2 ? `<div class="lbl" style="margin-top:10px">Volume por treino (kg × reps)</div>${chart(hist.map((x,i) => ({ y: x.vol, label: 'T' + (i+1) })), { fmt: v => Math.round(v).toLocaleString('pt-PT') })}` : ''}</div>`;
+  h += `<div class="card list"><div class="lbl">Treino a treino</div>${hist.slice().reverse().map((x, ri) => {
+    const i = hist.length - 1 - ri, pv = hist[i-1];
+    return `<div class="item" style="display:block"><div class="row" style="justify-content:space-between"><b>Treino ${i+1} · ${fmtShort(x.d)}</b>
+      <span>${bw ? `${x.reps} reps ${arrow(x.reps, pv?.reps)}` : `${fmtKg(x.maxKg)} kg ${arrow(x.e1rm, pv?.e1rm)}`}</span></div>
+      <div class="muted">${setsStr(x.sets)}${bw ? '' : ` · volume ${Math.round(x.vol).toLocaleString('pt-PT')} kg`}</div></div>`;
+  }).join('')}</div>`;
+  $app.innerHTML = h;
+}
+function runEvoHtml() {
+  const rs = DB.runs;
+  if (!rs.length) return '<div class="card muted">Ainda sem corridas.</div>';
+  const tr = trend(rs.map(r => r.km / r.secs)); // velocidade: subir = mais rápido
+  const mmss = v => `${Math.floor(v/60)}:${pad(Math.round(v%60))}`;
+  return `<div class="card"><div class="title" style="font-size:20px">Corrida</div><div class="${tr.cls}" style="margin:4px 0 8px">${tr.txt.replace('A evoluir', 'Mais rápido').replace('A descer', 'Mais lento').replace('-', '')}</div>
+    <div class="lbl">Ritmo por corrida (min/km), mais baixo é melhor</div>${chart(rs.map((r,i) => ({ y: r.secs / r.km, label: 'C' + (i+1) })), { fmt: mmss })}
+    <div class="lbl" style="margin-top:10px">Tempo por corrida</div>${chart(rs.map((r,i) => ({ y: r.secs, label: 'C' + (i+1) })), { fmt: v => durStr(v) })}</div>
+    <div class="card list"><div class="lbl">Corrida a corrida</div>${rs.slice().reverse().map((r, ri) => { const i = rs.length - 1 - ri, pv = rs[i-1];
+      return `<div class="item"><div><b>Corrida ${i+1} · ${fmtShort(r.date)}</b><div class="muted">${fmtKg(r.km)} km · ${durStr(r.secs)}</div></div><span>${paceStr(r.km, r.secs)} ${pv ? arrow(pv.secs/pv.km, r.secs/r.km) : ''}</span></div>`; }).join('')}</div>`;
+}
+
 function renderPeso() {
   const ws = DB.weights, last = ws[ws.length-1], first = ws[0];
   let h = `<div class="card"><div class="lbl">Registar peso</div>
@@ -472,7 +543,9 @@ function delWeight(d) { if (!confirm('Apagar este registo?')) return; DB.weights
 /* ===================== CORRIDA ===================== */
 function runFormHtml(date, compact) {
   const done = DB.runs.filter(r => r.date === date);
+  const prev = DB.runs.filter(r => r.date < date || !compact).slice(-1)[0];
   return `<div class="card stack"><div class="lbl">${compact ? 'Registar corrida de hoje' : 'Registar corrida'}</div>
+    ${prev ? `<div class="prev"><b>Última corrida · ${fmtShort(prev.date)}</b><div class="prevsets"><span><b>${fmtKg(prev.km)} km</b></span><span>tempo <b>${durStr(prev.secs)}</b></span><span>ritmo <b>${paceStr(prev.km, prev.secs)}</b></span></div></div>` : ''}
     ${compact ? '' : `<input id="rDate" type="date" value="${date}">`}
     <div class="row"><div style="flex:1"><div class="lbl">Distância (km)</div><input id="rKm" inputmode="decimal" placeholder="5,0"></div>
       <div style="flex:1"><div class="lbl">Tempo (min:seg)</div><input id="rTime" placeholder="25:30"></div></div>
