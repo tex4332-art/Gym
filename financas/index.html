@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#c8371e">
+<meta name="theme-color" content="#1f7a3d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="apple-mobile-web-app-title" content="Basculhos">
 <meta name="robots" content="noindex">
-<title>Finanças da casa</title>
+<title>Finanças dos Basculhos</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -21,7 +21,7 @@
    PICTURE: o número do mês (quanto já gastámos de quanto) com a barra grande; no orçamento, a lista ruled de categorias.
    COLOUR and TYPE: pedra #e7e4df, preto, tijolo #c8371e, painéis brancos; noite #171513. Schibsted Grotesk.
    LAYOUT: uma coluna de telemóvel, botões grandes ao polegar, máx. 560px centrado. */
-:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#161513,#eeeae4);--mut:light-dark(#6b665f,#a39d94);--pan:light-dark(#fff,#24211e);--line:light-dark(#d9d5ce,#36322d);--red:light-dark(#c8371e,#ff6a4d);--track:light-dark(#ece9e4,#322e2a)}
+:root{color-scheme:light dark;--acc:light-dark(#1f7a3d,#3fae63);--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#161513,#eeeae4);--mut:light-dark(#6b665f,#a39d94);--pan:light-dark(#fff,#24211e);--line:light-dark(#d9d5ce,#36322d);--red:light-dark(#c8371e,#ff6a4d);--track:light-dark(#ece9e4,#322e2a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
@@ -41,7 +41,7 @@ header small{display:block;font-weight:400;color:var(--mut);font-size:14px}
 .meta{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:14px;flex-wrap:wrap}
 .btns{display:grid;gap:12px;margin:18px 0}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;border-radius:16px;border:0;font:700 19px/1 inherit;font-family:inherit;cursor:pointer;padding:0 18px;text-decoration:none}
-.btn.pri{background:var(--red);color:#fff}
+.btn.pri{background:var(--acc);color:#fff}
 .btn.sec{background:var(--pan);color:var(--ink);border:1px solid var(--line)}
 .btn.del{background:transparent;color:var(--red);border:1px solid var(--red);min-height:52px;font-size:17px}
 .btn:focus-visible,input:focus-visible,.chip:focus-visible,.back:focus-visible,.row:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -97,7 +97,7 @@ input.in{width:100%;font:inherit;font-size:17px;padding:14px;border-radius:12px;
 <body>
 <section id="login" class="hide">
   <img src="icons/icon-180.png" alt="">
-  <h1>Finanças da casa</h1>
+  <h1>Finanças dos Basculhos</h1>
   <p class="of">Escreve o código de acesso que o Claude te deu. Só é preciso da primeira vez.</p>
   <form id="l-form" autocomplete="off">
     <label class="f" for="l-code">Código de acesso</label>
@@ -108,7 +108,7 @@ input.in{width:100%;font:inherit;font-size:17px;padding:14px;border-radius:12px;
 </section>
 
 <div class="wrap" id="app">
-  <header><button class="back" id="back" aria-label="Voltar">‹</button><h1 id="ttl">Finanças da casa<small id="sub">A carregar…</small></h1><button class="refresh" id="refresh" aria-label="Atualizar">↻</button></header>
+  <header><button class="back" id="back" aria-label="Voltar">‹</button><h1 id="ttl">Finanças dos Basculhos<small id="sub">A carregar…</small></h1><button class="refresh" id="refresh" aria-label="Atualizar">↻</button></header>
   <div id="note" class="note hide"></div>
 
   <section id="v-home">
@@ -297,7 +297,7 @@ function route(){
   const h=location.hash.slice(1);const v={adicionar:'add',orcamento:'bud',mes:'mes'}[h]||'home';
   for(const s of['home','add','bud','mes'])$('v-'+s).classList.toggle('hide',s!==v);
   $('app').classList.toggle('view-sub',v!=='home');
-  $('ttl').firstChild.textContent={add:'Nova despesa',bud:'Orçamento',mes:'Ajustar o mês'}[v]||'Finanças da casa';
+  $('ttl').firstChild.textContent={add:'Nova despesa',bud:'Orçamento',mes:'Ajustar o mês'}[v]||'Finanças dos Basculhos';
   if(v==='add'){resetForm();if(pendingEdit){fillEdit(pendingEdit);pendingEdit=null}}
   if(v==='mes'){mesKey='';renderMes()}
   window.scrollTo(0,0);

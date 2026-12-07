@@ -1,13 +1,13 @@
 {
-  "name": "Finanças da casa",
-  "short_name": "Finanças",
+  "name": "Finanças dos Basculhos",
+  "short_name": "Basculhos",
   "description": "Despesas e orçamento do mês, partilhados pelo João e pela Margarida",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#e7e4df",
-  "theme_color": "#c8371e",
+  "theme_color": "#1f7a3d",
   "lang": "pt-PT",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
