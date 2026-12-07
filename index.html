@@ -188,7 +188,7 @@ function load() {
   return { plan: defaultPlan(), sessions: {}, weights: [], runs: [], custom: [] };
 }
 let DB = load();
-const save = () => localStorage.setItem(KEY, JSON.stringify(DB));
+const save = () => { localStorage.setItem(KEY, JSON.stringify(DB)); scheduleSync(); };
 
 /* ===================== UTILITÁRIOS ===================== */
 const pad = n => String(n).padStart(2,'0');
@@ -337,7 +337,12 @@ function renderHub() {
   else if (pd.type === 'gym') { heroSub = `${nLogged} de ${nEx} exercícios registados · toca para começar`; prog = nEx ? nLogged/nEx : 0; }
   else if (pd.type === 'run') heroSub = ranToday ? '✓ Corrida registada' : 'Toca para registar a corrida';
   else heroSub = pd.notes || 'Dia de descanso';
-  const h = `
+  const sc = syncCfg(), lastExp = localStorage.getItem('gym-last-export');
+  const anyData = Object.keys(DB.sessions).length || DB.runs.length || DB.weights.length;
+  let banner = '';
+  if (sc.repo && sc.token && sc.err) banner = `<div class="hint" onclick="go('plano')">⚠️ A cópia automática falhou: ${esc(sc.err)}. Toca para ver.</div>`;
+  else if (!(sc.repo && sc.token) && anyData && (!lastExp || Date.now() - new Date(lastExp) > 7 * 864e5)) banner = `<div class="hint" onclick="go('plano')">💾 Os teus registos só estão neste telemóvel. Toca para ligar a cópia automática.</div>`;
+  const h = banner + `
   <div class="grid">
     <div class="tile hero wide" onclick="openDay('${started ? t : DB.plan.start}')">
       <div class="k">Hoje · ${fmtDate(t)}</div>
@@ -668,6 +673,70 @@ async function importStrava(files) {
   render();
 }
 
+
+/* ===================== CÓPIA AUTOMÁTICA (GitHub privado) ===================== */
+// Configuração guardada à parte (nunca entra nas cópias): { repo, token, last, err }
+const SKEY = 'gym-sync';
+const syncCfg = () => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch(e) { return {}; } };
+const setSync = o => localStorage.setItem(SKEY, JSON.stringify({ ...syncCfg(), ...o }));
+const b64e = str => btoa(unescape(encodeURIComponent(str)));
+const b64d = b => decodeURIComponent(escape(atob(b.replace(/\n/g, ''))));
+let syncTimer = null;
+function scheduleSync() { const c = syncCfg(); if (!c.repo || !c.token) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 8000); }
+async function gh(path, opts = {}) {
+  const c = syncCfg();
+  const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, { ...opts,
+    headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
+  return r;
+}
+async function syncNow(manual) {
+  const c = syncCfg(); if (!c.repo || !c.token) { manual && alertMsg('Primeiro liga a cópia automática.'); return; }
+  if (!navigator.onLine) return;
+  try {
+    const cur = await gh('gym-dados.json');
+    if (cur.status === 401 || cur.status === 403) throw new Error('Token sem permissão ou expirado');
+    if (cur.status === 404 && !(await fetch(`https://api.github.com/repos/${c.repo}`, { headers: { Authorization: `Bearer ${c.token}` } })).ok) throw new Error('Repositório não encontrado');
+    const sha = cur.ok ? (await cur.json()).sha : undefined;
+    const body = { message: `Cópia ${today()}`, content: b64e(JSON.stringify(DB, null, 1)) };
+    if (sha) body.sha = sha;
+    const r = await gh('gym-dados.json', { method: 'PUT', body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('Erro ' + r.status);
+    setSync({ last: new Date().toISOString(), err: '' });
+    manual && alertMsg('Cópia guardada na nuvem ✓');
+  } catch (e) { setSync({ err: e.message }); manual && alertMsg('Falhou: ' + e.message); }
+  if (tab === 'plano' || tab === 'hub') render();
+}
+async function restoreCloud() {
+  if (!confirm('Substituir os dados deste telemóvel pela cópia da nuvem?')) return;
+  try {
+    const r = await gh('gym-dados.json'); if (!r.ok) throw new Error('Sem cópia na nuvem (' + r.status + ')');
+    const d = JSON.parse(b64d((await r.json()).content)); if (!d.plan) throw new Error('Cópia inválida');
+    DB = d; localStorage.setItem(KEY, JSON.stringify(DB)); alertMsg('Dados restaurados ✓'); render();
+  } catch (e) { alertMsg('Falhou: ' + e.message); }
+}
+function saveSyncCfg() {
+  const repo = document.getElementById('syRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, '');
+  const token = document.getElementById('syTok').value.trim();
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { alertMsg('Põe o repositório (utilizador/nome) e o token.'); return; }
+  setSync({ repo, token, err: '' }); syncNow(true);
+}
+function disconnectSync() { if (!confirm('Desligar a cópia automática?')) return; localStorage.removeItem(SKEY); render(); }
+function fmtWhen(isoStr) { const d = new Date(isoStr); return d.toLocaleDateString('pt-PT', { day:'2-digit', month:'short' }) + ' ' + d.toLocaleTimeString('pt-PT', { hour:'2-digit', minute:'2-digit' }); }
+function syncCardHtml() {
+  const c = syncCfg();
+  if (c.repo && c.token) return `<div class="card stack"><div class="lbl">☁️ Cópia automática ligada</div>
+    <div>Repositório privado: <b>${esc(c.repo)}</b></div>
+    <div class="${c.err ? 'down' : 'muted'}">${c.err ? '⚠️ ' + esc(c.err) : c.last ? 'Última cópia: ' + fmtWhen(c.last) : 'Ainda sem cópia'}</div>
+    <div class="muted">Guarda sozinha sempre que registas algo (com internet).</div>
+    <div class="row"><button style="flex:1" onclick="syncNow(true)">Copiar agora</button><button style="flex:1" onclick="restoreCloud()">Restaurar da nuvem</button></div>
+    <button class="ghost" style="width:100%" onclick="disconnectSync()">Desligar</button></div>`;
+  return `<div class="card stack"><div class="lbl">☁️ Cópia automática (GitHub privado)</div>
+    <div class="muted">Liga uma vez e a app guarda os teus registos sozinha num repositório privado teu.</div>
+    <input id="syRepo" placeholder="utilizador/repositório (ex.: tex4332-art/gym-dados)" autocapitalize="off" autocorrect="off">
+    <input id="syTok" type="password" placeholder="Token do GitHub" autocapitalize="off" autocorrect="off">
+    <button class="acc" style="width:100%" onclick="saveSyncCfg()">Ligar cópia automática</button></div>`;
+}
+
 /* ===================== PLANO ===================== */
 let editDay = null;
 function renderPlano() {
@@ -682,7 +751,8 @@ function renderPlano() {
       ${p.notes ? `<div class="muted">${esc(p.notes)}</div>` : ''}
       <div>${p.exercises.map(e => `<span class="pill">${esc(libName(e.id))} · ${esc(e.target)}</span>`).join('')}</div></div>`;
   }
-  h += `<div class="card stack"><div class="lbl">Cópia de segurança (os dados ficam só neste telemóvel)</div>
+  h += syncCardHtml();
+  h += `<div class="card stack"><div class="lbl">Cópia manual (ficheiro)</div>
     <button style="width:100%" onclick="exportData()">⬇️ Exportar dados (ficheiro)</button>
     <label style="display:block"><span class="muted">Importar cópia:</span> <input type="file" accept=".json,application/json" onchange="importData(this.files[0])"></label>
     <button class="ghost" style="width:100%" onclick="resetPlan()">Repor plano original (mantém os registos)</button></div>`;
@@ -724,6 +794,7 @@ function resetPlan() { if (!confirm('Repor o plano original? Os registos antigos
 function exportData() {
   const blob = new Blob([JSON.stringify(DB, null, 1)], { type:'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `gym-backup-${today()}.json`; a.click();
+  localStorage.setItem('gym-last-export', new Date().toISOString());
 }
 function importData(f) {
   if (!f) return; const r = new FileReader();
@@ -762,6 +833,7 @@ function renderHist() {
 /* ===================== ARRANQUE ===================== */
 // Antes do início do plano, abre logo no primeiro dia (terça 8 dez).
 go('hub');
+{ const c = syncCfg(); if (c.repo && c.token && (!c.last || Date.now() - new Date(c.last) > 864e5)) setTimeout(() => syncNow(false), 3000); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
