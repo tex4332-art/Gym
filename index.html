@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gym">
+<title>Gym</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+  :root{--bg:#0b1020;--card:#151b2e;--card2:#1d2540;--txt:#e5e7eb;--mut:#9ca3af;--acc:#f97316;--ok:#22c55e;--bad:#ef4444;--line:#2a3352}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:16px}
+  body{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  header{padding:calc(14px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:center;gap:10px}
+  header img{width:34px;height:34px;border-radius:8px}
+  header h1{font-size:20px;margin:0;flex:1}
+  main{padding:0 14px 20px;max-width:640px;margin:0 auto}
+  .card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0;border:1px solid var(--line)}
+  .daynav{display:flex;align-items:center;gap:8px}
+  .daynav .mid{flex:1;text-align:center}
+  .date{color:var(--mut);font-size:14px}
+  .title{font-size:24px;font-weight:700;margin:4px 0}
+  .tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:99px;background:var(--card2);color:var(--mut)}
+  .tag.done{background:#14532d;color:#bbf7d0}
+  button{font:inherit;white-space:nowrap;flex-shrink:0;border:0;border-radius:10px;padding:10px 14px;background:var(--card2);color:var(--txt);cursor:pointer}
+  button.acc{background:var(--acc);color:#111;font-weight:700}
+  button.ok{background:var(--ok);color:#052e16;font-weight:700}
+  button.ghost{background:transparent;color:var(--mut);padding:6px 8px}
+  button.round{width:42px;height:42px;padding:0;font-size:20px}
+  button.small{padding:6px 10px;font-size:14px}
+  input,textarea,select{font:inherit;background:#0f1528;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+  textarea{min-height:60px;resize:vertical}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{min-width:0}
+  .ex h3{margin:0;font-size:17px}
+  .ex .tgt{color:var(--acc);font-weight:600;font-size:14px}
+  .ex .last{color:var(--mut);font-size:13px;margin-top:4px}
+  .sets{margin:10px 0 6px;padding:0;list-style:none}
+  .sets li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:var(--card2);margin-bottom:6px;font-size:15px}
+  .sets li .n{color:var(--mut);width:22px}
+  .sets li .v{flex:1}
+  .add input{text-align:center}
+  .lbl{font-size:12px;color:var(--mut);margin-bottom:3px}
+  .muted{color:var(--mut);font-size:14px}
+  .list .item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .list .item:last-child{border-bottom:0}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#0f1528;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;background:transparent;border-radius:0;padding:10px 0 12px;color:var(--mut);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav button span{font-size:22px}
+  nav button.on{color:var(--acc)}
+  .big{font-size:30px;font-weight:700}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;cursor:pointer;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
+  .tile:active{transform:scale(.98)}
+  .tile .k{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  .tile .v{font-size:24px;font-weight:700;margin-top:4px}
+  .tile .s{font-size:13px;color:var(--mut);margin-top:2px}
+  .tile.wide{grid-column:1 / -1}
+  .tile.hero{background:linear-gradient(135deg,#f97316,#dc2626);border:0;color:#fff;min-height:140px}
+  .tile.hero .k,.tile.hero .s{color:#ffe4d5}
+  .tile.hero .v{font-size:28px}
+  .tile.link{min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;font-weight:600}
+  .tile.link span{font-size:22px}
+  .bar{height:6px;background:rgba(255,255,255,.25);border-radius:9px;overflow:hidden;margin-top:8px}
+  .bar i{display:block;height:100%;background:#fff}
+  .sec{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:18px 2px 0}
+  svg.chart{width:100%;height:150px;display:block}
+  .pill{display:inline-block;background:var(--card2);border-radius:8px;padding:4px 8px;margin:3px 4px 0 0;font-size:13px}
+  .plan-day{border-left:4px solid var(--acc)}
+  .plan-day.rest{border-left-color:var(--line)}
+  .plan-day.run{border-left-color:#38bdf8}
+  .hint{background:#3b2a12;border:1px solid #7c4a12;color:#fed7aa;border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
+  .stack>*+*{margin-top:8px}
+</style>
+</head>
+<body>
+<header><button id="back" class="ghost" onclick="go('hub')" style="display:none;font-size:26px;padding:0 6px 0 0;color:var(--txt)">‹</button><img src="icons/icon-192.png" alt=""><h1 id="hTitle">Gym</h1><span class="muted">João</span></header>
+<main id="app"></main>
+
+
+<script>
+/* ===================== DADOS ===================== */
+const KEY = 'gym-data-v1';
+const PLAN_START = '2026-12-08';
+const DOW = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const DOW_SHORT = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+let uid = () => Math.random().toString(36).slice(2, 9);
+const ex = (name, target) => ({ id: uid(), name, target });
+
+// Plano inicial (PROPOSTA — para ajustarmos juntos). Índice = dia da semana (0 = domingo).
+function defaultPlan() {
+  return {
+    version: 2,
+    start: PLAN_START,
+    days: {
+      1: { type:'gym', title:'Pernas', exercises:[
+        ex('Agachamento (barra)','4 × 6-8'),
+        ex('Leg press','3 × 10'),
+        ex('Peso morto romeno','3 × 8'),
+        ex('Afundos (lunges)','3 × 10 / perna'),
+        ex('Extensão de pernas','3 × 12'),
+        ex('Gémeos em pé','4 × 15')]},
+      2: { type:'gym', title:'Peito e Tríceps', exercises:[
+        ex('Supino reto (barra)','4 × 6-8'),
+        ex('Supino inclinado (halteres)','3 × 8-10'),
+        ex('Aberturas / crossover','3 × 12'),
+        ex('Paralelas (dips)','3 × máx'),
+        ex('Tríceps na polia (corda)','3 × 12'),
+        ex('Tríceps testa (barra EZ)','3 × 10')]},
+      3: { type:'run', title:'Corrida leve 5 km', notes:'5 km em ritmo baixo, só para manter. Deves conseguir falar enquanto corres.', exercises:[] },
+      4: { type:'gym', title:'Costas e Bíceps', exercises:[
+        ex('Peso morto','4 × 5'),
+        ex('Elevações (pull-ups)','4 × máx'),
+        ex('Remada com barra','3 × 8'),
+        ex('Puxada à frente','3 × 10'),
+        ex('Curl com barra','3 × 10'),
+        ex('Curl martelo','3 × 12')]},
+      5: { type:'rest', title:'Descanso', notes:'Dia livre. Opcional: 15 min de mobilidade.', exercises:[] },
+      6: { type:'run', title:'Corrida leve 5 km', notes:'5 km em ritmo baixo, só para manter.', exercises:[] },
+      0: { type:'rest', title:'Descanso', notes:'Recuperar para a semana. Amanhã é dia de pernas.', exercises:[] },
+    }
+  };
+}
+
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.plan) { if ((d.plan.version||1) < 2) d.plan = defaultPlan(); return d; } } catch(e) {}
+  return { plan: defaultPlan(), sessions: {}, weights: [], runs: [] };
+}
+let DB = load();
+const save = () => localStorage.setItem(KEY, JSON.stringify(DB));
+
+/* ===================== UTILITÁRIOS ===================== */
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromIso = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const d = fromIso(s); d.setDate(d.getDate()+n); return iso(d); };
+const today = () => iso(new Date());
+const fmtDate = s => { const t = fromIso(s).toLocaleDateString('pt-PT', { weekday:'long', day:'numeric', month:'long' }); return t[0].toUpperCase() + t.slice(1); };
+const fmtShort = s => fromIso(s).toLocaleDateString('pt-PT', { day:'2-digit', month:'short' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
+const fmtKg = n => (Math.round(n*10)/10).toLocaleString('pt-PT');
+const planDay = s => DB.plan.days[fromIso(s).getDay()];
+const session = s => (DB.sessions[s] ||= { sets:{}, done:false, notes:'' });
+
+function lastSetsFor(exId, before) {
+  const dates = Object.keys(DB.sessions).filter(d => d < before).sort().reverse();
+  for (const d of dates) { const s = DB.sessions[d].sets?.[exId]; if (s && s.length) return { date:d, sets:s }; }
+  return null;
+}
+const setsStr = sets => sets.map(s => `${s.reps}×${s.kg != null ? fmtKg(s.kg)+'kg' : 'PC'}`).join(' · ');
+
+function paceStr(km, secs) {
+  if (!km || !secs) return '—';
+  const p = secs / km; return `${Math.floor(p/60)}:${pad(Math.round(p%60))} /km`;
+}
+function durStr(secs) {
+  const h = Math.floor(secs/3600), m = Math.floor(secs%3600/60), s = Math.round(secs%60);
+  return h ? `${h}h${pad(m)}m` : `${m}:${pad(s)}`;
+}
+
+/* ===================== ESTADO DA UI ===================== */
+let tab = 'hub';
+let viewDate = today();
+const $app = document.getElementById('app');
+
+function go(t) {
+  tab = t;
+  document.getElementById('back').style.display = t === 'hub' ? 'none' : '';
+  document.getElementById('hTitle').textContent = ({ hub:'Gym', hoje:'Treino', corrida:'Corrida', peso:'Peso', plano:'Plano', hist:'Histórico' })[t];
+  render(); window.scrollTo(0,0);
+}
+
+function render() {
+  ({ hub: renderHub, hoje: renderHoje, corrida: renderCorrida, peso: renderPeso, plano: renderPlano, hist: renderHist })[tab]();
+}
+
+
+/* ===================== HUB ===================== */
+function weekStart() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return iso(d); }
+function runStats() {
+  const rs = DB.runs, ws = weekStart();
+  const best = rs.filter(r => r.km >= 3).sort((a,b) => a.secs/a.km - b.secs/b.km)[0];
+  return { wkKm: rs.filter(r => r.date >= ws).reduce((a,r) => a + r.km, 0), totKm: rs.reduce((a,r) => a + r.km, 0),
+    wkRuns: rs.filter(r => r.date >= ws).length, best, last: rs[rs.length-1] };
+}
+function openDay(d) { viewDate = d; go('hoje'); }
+function renderHub() {
+  const t = today(), tm = addDays(t, 1), pd = planDay(t), pdT = planDay(tm), ses = DB.sessions[t];
+  const started = t >= DB.plan.start;
+  const nEx = pd.exercises.length, nLogged = pd.exercises.filter(e => ses?.sets?.[e.id]?.length).length;
+  const ranToday = DB.runs.some(r => r.date === t);
+  const rs = runStats(), ws = weekStart();
+  const gymDays = Object.values(DB.plan.days).filter(p => p.type === 'gym').length;
+  const runDays = Object.values(DB.plan.days).filter(p => p.type === 'run').length;
+  const gymDone = Object.entries(DB.sessions).filter(([d,s]) => d >= ws && s.done && planDay(d).type === 'gym').length;
+  const w = DB.weights, wl = w[w.length-1], wp = w.length > 1 ? w[w.length-2] : null;
+  const lastSes = Object.keys(DB.sessions).filter(d => d < t && DB.sessions[d].done).sort().pop();
+  const typeLbl = p => p.type==='gym'?'Ginásio':p.type==='run'?'Corrida':'Descanso';
+  let heroSub, prog = null;
+  if (!started) heroSub = `O plano começa amanhã: ${esc(pdT.title)}`;
+  else if (ses?.done) heroSub = '✓ Treino concluído. Bom trabalho!';
+  else if (pd.type === 'gym') { heroSub = `${nLogged} de ${nEx} exercícios registados · toca para começar`; prog = nEx ? nLogged/nEx : 0; }
+  else if (pd.type === 'run') heroSub = ranToday ? '✓ Corrida registada' : 'Toca para registar a corrida';
+  else heroSub = pd.notes || 'Dia de descanso';
+  const h = `
+  <div class="grid">
+    <div class="tile hero wide" onclick="openDay('${started ? t : DB.plan.start}')">
+      <div class="k">Hoje · ${fmtDate(t)}</div>
+      <div><div class="v">${started ? esc(pd.title) : 'Ainda sem treino'}</div><div class="s">${heroSub}</div>
+      ${prog !== null ? `<div class="bar"><i style="width:${Math.round(prog*100)}%"></i></div>` : ''}</div>
+    </div>
+    <div class="tile wide" onclick="openDay('${tm}')">
+      <div class="k">Amanhã · ${DOW[fromIso(tm).getDay()]}</div>
+      <div class="row" style="justify-content:space-between"><div class="v" style="font-size:20px">${esc(pdT.title)}</div><span class="tag">${typeLbl(pdT)}</span></div>
+      <div class="s">${pdT.exercises.length ? pdT.exercises.slice(0,3).map(e => esc(e.name)).join(' · ') + (pdT.exercises.length > 3 ? ' …' : '') : esc(pdT.notes || '')}</div>
+    </div>
+  </div>
+  <div class="sec">Esta semana</div>
+  <div class="grid">
+    <div class="tile" onclick="go('hist')"><div class="k">Treinos ginásio</div><div class="v">${gymDone}/${gymDays}</div><div class="s">concluídos</div></div>
+    <div class="tile" onclick="go('corrida')"><div class="k">Corridas</div><div class="v">${rs.wkRuns}/${runDays}</div><div class="s">${fmtKg(rs.wkKm)} km esta semana</div></div>
+  </div>
+  <div class="sec">Corrida</div>
+  <div class="grid">
+    <div class="tile" onclick="go('corrida')"><div class="k">Total corrido</div><div class="v">${fmtKg(rs.totKm)} km</div><div class="s">${DB.runs.length} corridas</div></div>
+    <div class="tile" onclick="go('corrida')"><div class="k">Melhor ritmo</div><div class="v">${rs.best ? paceStr(rs.best.km, rs.best.secs).replace(' /km','') : '—'}</div><div class="s">${rs.best ? `/km · ${fmtShort(rs.best.date)}` : 'corridas ≥ 3 km'}</div></div>
+    <div class="tile wide" onclick="go('corrida')"><div class="k">Última corrida</div>
+      ${rs.last ? `<div class="row" style="justify-content:space-between"><div class="v" style="font-size:20px">${fmtKg(rs.last.km)} km · ${durStr(rs.last.secs)}</div><div class="s">${paceStr(rs.last.km, rs.last.secs)}</div></div><div class="s">${fmtDate(rs.last.date)}</div>` : '<div class="s">Ainda sem corridas. Regista ou importa do Strava.</div>'}</div>
+  </div>
+  <div class="sec">Corpo e treinos</div>
+  <div class="grid">
+    <div class="tile" onclick="go('peso')"><div class="k">Peso</div><div class="v">${wl ? fmtKg(wl.kg)+' kg' : '—'}</div><div class="s">${wp ? `${wl.kg-wp.kg>=0?'+':''}${fmtKg(wl.kg-wp.kg)} kg vs anterior` : 'toca para registar'}</div></div>
+    <div class="tile" onclick="${lastSes ? `openDay('${lastSes}')` : `go('hist')`}"><div class="k">Último treino</div><div class="v" style="font-size:18px">${lastSes ? esc(planDay(lastSes).title) : '—'}</div><div class="s">${lastSes ? fmtShort(lastSes) : 'ainda nenhum'}</div></div>
+  </div>
+  <div class="grid">
+    <div class="tile link" onclick="go('plano')"><span>📋</span>Plano</div>
+    <div class="tile link" onclick="go('hist')"><span>📈</span>Histórico</div>
+    <div class="tile link" onclick="go('corrida')"><span>🏃</span>Corrida</div>
+    <div class="tile link" onclick="go('peso')"><span>⚖️</span>Peso</div>
+  </div>`;
+  $app.innerHTML = h;
+}
+
+/* ===================== HOJE ===================== */
+function renderHoje() {
+  const d = viewDate, pd = planDay(d), isToday = d === today();
+  const ses = DB.sessions[d];
+  let h = `<div class="card"><div class="daynav">
+      <button class="round" onclick="shiftDay(-1)">‹</button>
+      <div class="mid"><div class="date">${isToday ? 'Hoje · ' : ''}${fmtDate(d)}</div>
+        <div class="title">${esc(pd.title)}</div>
+        ${ses?.done ? '<span class="tag done">✓ Treino concluído</span>' : `<span class="tag">${pd.type==='gym'?'Ginásio':pd.type==='run'?'Corrida':'Descanso'}</span>`}
+      </div>
+      <button class="round" onclick="shiftDay(1)">›</button></div>
+      ${!isToday ? `<div style="text-align:center;margin-top:8px"><button class="small" onclick="viewDate=today();render()">Voltar a hoje</button></div>` : ''}
+    </div>`;
+  if (d < DB.plan.start) h += `<div class="hint">O plano começa ${fmtDate(DB.plan.start)}. Usa as setas para veres o que tens amanhã.</div>`;
+  if (pd.notes) h += `<div class="card muted">${esc(pd.notes)}</div>`;
+
+  if (pd.type === 'run') h += runFormHtml(d, true);
+
+  for (const e of pd.exercises) {
+    const sets = ses?.sets?.[e.id] || [];
+    const last = lastSetsFor(e.id, d);
+    const lastKg = sets.length ? sets[sets.length-1].kg : last ? last.sets[0].kg : '';
+    const lastReps = sets.length ? sets[sets.length-1].reps : '';
+    h += `<div class="card ex">
+      <div class="row" style="justify-content:space-between"><h3>${esc(e.name)}</h3><span class="tgt">${esc(e.target)}</span></div>
+      ${last ? `<div class="last">Última vez (${fmtShort(last.date)}): ${setsStr(last.sets)}</div>` : ''}
+      <ul class="sets">${sets.map((s,i) => `<li><span class="n">${i+1}</span><span class="v">${s.reps} reps × ${s.kg != null ? fmtKg(s.kg)+' kg' : 'peso corporal'}</span><button class="ghost" onclick="delSet('${e.id}',${i})">✕</button></li>`).join('')}</ul>
+      <div class="row add">
+        <div style="flex:1"><div class="lbl">kg</div><input id="kg-${e.id}" inputmode="decimal" placeholder="kg" value="${lastKg ?? ''}"></div>
+        <div style="flex:1"><div class="lbl">reps</div><input id="rp-${e.id}" inputmode="numeric" placeholder="reps" value="${lastReps}"></div>
+        <div><div class="lbl">&nbsp;</div><button class="acc" onclick="addSet('${e.id}')">+ Série</button></div>
+      </div></div>`;
+  }
+
+  if (pd.type !== 'rest' || pd.exercises.length) {
+    h += `<div class="card stack"><div class="lbl">Notas do treino</div>
+      <textarea id="sesNotes" placeholder="Como correu? Energia, dores, etc." onchange="setNotes(this.value)">${esc(ses?.notes)}</textarea>
+      ${ses?.done ? `<button style="width:100%" onclick="toggleDone()">Marcar como não concluído</button>` : `<button class="ok" style="width:100%" onclick="toggleDone()">✓ Terminar treino</button>`}
+    </div>`;
+  }
+  // peso rápido
+  const w = DB.weights.find(x => x.date === d);
+  h += `<div class="card"><div class="lbl">Peso corporal ${isToday ? 'hoje' : 'neste dia'}</div>
+    <div class="row"><input id="wQuick" inputmode="decimal" placeholder="ex.: 78,5" value="${w ? fmtKg(w.kg) : ''}"><button class="acc" onclick="saveWeight('${d}', document.getElementById('wQuick').value)">Guardar</button></div></div>`;
+  $app.innerHTML = h;
+}
+function shiftDay(n) { viewDate = addDays(viewDate, n); render(); }
+function addSet(exId) {
+  const kgV = document.getElementById('kg-'+exId).value.trim();
+  const reps = parseInt(document.getElementById('rp-'+exId).value, 10);
+  if (!reps || reps < 1) { alertMsg('Põe o número de repetições.'); return; }
+  const kg = kgV === '' ? null : num(kgV);
+  (session(viewDate).sets[exId] ||= []).push({ reps, kg });
+  save(); render();
+}
+function delSet(exId, i) { session(viewDate).sets[exId].splice(i,1); save(); render(); }
+function setNotes(v) { session(viewDate).notes = v; save(); }
+function toggleDone() { const s = session(viewDate); s.done = !s.done; save(); render(); }
+function alertMsg(m) { const el = document.createElement('div'); el.className='hint'; el.style.cssText='position:fixed;left:14px;right:14px;top:70px;z-index:9'; el.textContent=m; document.body.appendChild(el); setTimeout(()=>el.remove(), 2200); }
+
+/* ===================== PESO ===================== */
+function saveWeight(date, v) {
+  const kg = num(v); if (!kg) { alertMsg('Peso inválido.'); return; }
+  DB.weights = DB.weights.filter(x => x.date !== date); DB.weights.push({ date, kg });
+  DB.weights.sort((a,b) => a.date.localeCompare(b.date)); save(); alertMsg('Peso guardado ✓'); render();
+}
+function chart(points, unit) {
+  if (points.length < 2) return '<div class="muted">O gráfico aparece quando tiveres 2 ou mais registos.</div>';
+  const W = 320, H = 150, P = 24;
+  const ys = points.map(p => p.y), min = Math.min(...ys), max = Math.max(...ys), span = (max - min) || 1;
+  const x = i => P + i * (W - 2*P) / (points.length - 1), y = v => H - P - (v - min) * (H - 2*P) / span;
+  const path = points.map((p,i) => `${i?'L':'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join(' ');
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+    <path d="${path}" fill="none" stroke="#f97316" stroke-width="2.5"/>
+    ${points.map((p,i) => `<circle cx="${x(i)}" cy="${y(p.y)}" r="3" fill="#f97316"/>`).join('')}
+    <text x="4" y="${y(max)+4}" fill="#9ca3af" font-size="10">${fmtKg(max)}</text>
+    <text x="4" y="${y(min)+4}" fill="#9ca3af" font-size="10">${fmtKg(min)}</text></svg>`;
+}
+function renderPeso() {
+  const ws = DB.weights, last = ws[ws.length-1], first = ws[0];
+  let h = `<div class="card"><div class="lbl">Registar peso</div>
+    <div class="row"><input id="wDate" type="date" value="${today()}" style="flex:1.2"><input id="wVal" inputmode="decimal" placeholder="kg" style="flex:1">
+    <button class="acc" onclick="saveWeight(document.getElementById('wDate').value, document.getElementById('wVal').value)">Guardar</button></div></div>`;
+  if (last) h += `<div class="card"><div class="row" style="justify-content:space-between">
+      <div><div class="lbl">Atual</div><div class="big">${fmtKg(last.kg)} kg</div></div>
+      <div style="text-align:right"><div class="lbl">Desde o início</div><div class="big" style="font-size:22px">${last.kg-first.kg>=0?'+':''}${fmtKg(last.kg-first.kg)} kg</div></div></div>
+      ${chart(ws.slice(-30).map(w => ({ y:w.kg })))}</div>`;
+  h += `<div class="card list">${ws.length ? ws.slice().reverse().map(w => `<div class="item"><span>${fmtDate(w.date)}</span><span><b>${fmtKg(w.kg)} kg</b> <button class="ghost" onclick="delWeight('${w.date}')">✕</button></span></div>`).join('') : '<div class="muted">Ainda sem registos.</div>'}</div>`;
+  $app.innerHTML = h;
+}
+function delWeight(d) { if (!confirm('Apagar este registo?')) return; DB.weights = DB.weights.filter(x => x.date !== d); save(); render(); }
+
+/* ===================== CORRIDA ===================== */
+function runFormHtml(date, compact) {
+  const done = DB.runs.filter(r => r.date === date);
+  return `<div class="card stack"><div class="lbl">${compact ? 'Registar corrida de hoje' : 'Registar corrida'}</div>
+    ${compact ? '' : `<input id="rDate" type="date" value="${date}">`}
+    <div class="row"><div style="flex:1"><div class="lbl">Distância (km)</div><input id="rKm" inputmode="decimal" placeholder="5,0"></div>
+      <div style="flex:1"><div class="lbl">Tempo (min:seg)</div><input id="rTime" placeholder="25:30"></div></div>
+    <input id="rNotes" placeholder="Notas (opcional): intervalado, sensações…">
+    <button class="acc" style="width:100%" onclick="addRun('${date}')">Guardar corrida</button>
+    ${done.map(r => `<div class="muted">✓ ${fmtKg(r.km)} km em ${durStr(r.secs)} · ${paceStr(r.km, r.secs)}</div>`).join('')}
+  </div>`;
+}
+function parseTime(t) {
+  const p = String(t).trim().split(':').map(Number);
+  if (p.some(isNaN) || !p.length || !p[0] && p.length === 1) return null;
+  if (p.length === 1) return p[0]*60; if (p.length === 2) return p[0]*60 + p[1]; return p[0]*3600 + p[1]*60 + p[2];
+}
+function addRun(defDate) {
+  const date = document.getElementById('rDate')?.value || defDate;
+  const km = num(document.getElementById('rKm').value), secs = parseTime(document.getElementById('rTime').value);
+  if (!km || !secs) { alertMsg('Põe a distância e o tempo (ex.: 25:30).'); return; }
+  DB.runs.push({ id: uid(), date, km, secs, notes: document.getElementById('rNotes').value.trim() });
+  DB.runs.sort((a,b) => a.date.localeCompare(b.date)); save(); alertMsg('Corrida guardada ✓'); render();
+}
+function delRun(id) { if (!confirm('Apagar esta corrida?')) return; DB.runs = DB.runs.filter(r => r.id !== id); save(); render(); }
+function renderCorrida() {
+  const rs = DB.runs;
+  const wkStart = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay()+6)%7)); return iso(d); })();
+  const wkKm = rs.filter(r => r.date >= wkStart).reduce((a,r) => a + r.km, 0);
+  const totKm = rs.reduce((a,r) => a + r.km, 0);
+  const best5 = rs.filter(r => r.km >= 5).map(r => r.secs / r.km).sort((a,b) => a-b)[0];
+  let h = runFormHtml(today(), false);
+  h += `<div class="card stack"><div class="lbl">Importar do Strava</div>
+    <div class="muted">Aceita ficheiros <b>.gpx</b> (uma corrida: no Strava, abre a atividade › ⋯ › Exportar GPX) ou o <b>activities.csv</b> da exportação completa da conta (strava.com › Definições › A minha conta › Transferir ou eliminar conta). Corridas repetidas são ignoradas.</div>
+    <input type="file" multiple accept=".gpx,.csv,application/gpx+xml,text/csv" onchange="importStrava(this.files)"></div>`;
+  h += `<div class="card"><div class="row" style="justify-content:space-between;text-align:center">
+    <div style="flex:1"><div class="lbl">Esta semana</div><div class="big" style="font-size:22px">${fmtKg(wkKm)} km</div></div>
+    <div style="flex:1"><div class="lbl">Total</div><div class="big" style="font-size:22px">${fmtKg(totKm)} km</div></div>
+    <div style="flex:1"><div class="lbl">Melhor ritmo ≥5 km</div><div class="big" style="font-size:22px">${best5 ? paceStr(1, best5).replace(' /km','') : '—'}</div></div></div>
+    ${rs.length >= 2 ? '<div class="lbl" style="margin-top:10px">Ritmo (seg/km) — mais baixo é melhor</div>' + chart(rs.slice(-20).map(r => ({ y: Math.round(r.secs/r.km) }))) : ''}</div>`;
+  h += `<div class="card list">${rs.length ? rs.slice().reverse().map(r => `<div class="item"><div><div>${fmtDate(r.date)}</div><div class="muted">${esc(r.notes)}</div></div>
+      <div style="text-align:right"><b>${fmtKg(r.km)} km</b> · ${durStr(r.secs)}<div class="muted">${paceStr(r.km, r.secs)} <button class="ghost" onclick="delRun('${r.id}')">✕</button></div></div></div>`).join('') : '<div class="muted">Ainda sem corridas.</div>'}</div>`;
+  $app.innerHTML = h;
+}
+
+
+/* ===================== IMPORTAR STRAVA ===================== */
+function hav(a, b) {
+  const R = 6371, r = x => x * Math.PI / 180, dLa = r(b[0]-a[0]), dLo = r(b[1]-a[1]);
+  const q = Math.sin(dLa/2)**2 + Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLo/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(q));
+}
+function parseGpx(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const pts = [...doc.getElementsByTagName('trkpt')].map(p => ({ ll:[+p.getAttribute('lat'), +p.getAttribute('lon')], t: p.getElementsByTagName('time')[0]?.textContent }));
+  if (pts.length < 2) return [];
+  let km = 0; for (let i = 1; i < pts.length; i++) km += hav(pts[i-1].ll, pts[i].ll);
+  const t0 = new Date(pts[0].t), t1 = new Date(pts[pts.length-1].t);
+  const secs = (t1 - t0) / 1000;
+  const name = doc.getElementsByTagName('name')[0]?.textContent || '';
+  if (!km || !(secs > 0)) return [];
+  return [{ date: iso(t0), km: Math.round(km*100)/100, secs: Math.round(secs), notes: ('Strava ' + name).trim() }];
+}
+function csvRows(text) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i+1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.length > 1);
+}
+const MONTHS = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11, fev:1,abr:3,mai:4,ago:7,set:8,out:9,dez:11 };
+function parseStravaDate(s) {
+  let m = s.match(/([A-Za-z]{3})[a-z]*\.? (\d{1,2}), (\d{4})/);
+  if (m && MONTHS[m[1].toLowerCase()] != null) return iso(new Date(+m[3], MONTHS[m[1].toLowerCase()], +m[2]));
+  m = s.match(/(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const d = new Date(s); return isNaN(d) ? null : iso(d);
+}
+function parseStravaCsv(text) {
+  const rows = csvRows(text); if (rows.length < 2) return [];
+  const H = rows[0].map(h => h.trim());
+  const col = n => H.indexOf(n);
+  const iDate = col('Activity Date'), iType = col('Activity Type'), iName = col('Activity Name'), iDist = col('Distance'),
+        iMov = col('Moving Time'), iEl = col('Elapsed Time');
+  if (iDate < 0 || iDist < 0) return [];
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const type = (r[iType] || '').toLowerCase();
+    if (iType >= 0 && !/run|corrida/.test(type)) continue;
+    let km = num(r[iDist]); if (!km) continue;
+    if (km > 300) km = km / 1000; // alguns ficheiros trazem metros
+    const secs = num(r[iMov >= 0 && r[iMov] ? iMov : iEl]);
+    const date = parseStravaDate(r[iDate] || '');
+    if (!date || !secs) continue;
+    out.push({ date, km: Math.round(km*100)/100, secs: Math.round(secs), notes: ('Strava ' + (r[iName] || '')).trim() });
+  }
+  return out;
+}
+async function importStrava(files) {
+  let found = [], added = 0;
+  for (const f of files) {
+    const text = await f.text();
+    found = found.concat(/\.csv$/i.test(f.name) || text.startsWith('Activity ID') ? parseStravaCsv(text) : parseGpx(text));
+  }
+  for (const r of found) {
+    const dup = DB.runs.some(x => x.date === r.date && Math.abs(x.km - r.km) < 0.15);
+    if (!dup) { DB.runs.push({ id: uid(), ...r }); added++; }
+  }
+  DB.runs.sort((a,b) => a.date.localeCompare(b.date)); save();
+  alertMsg(found.length ? `${added} corrida(s) importada(s)${found.length - added ? `, ${found.length - added} repetida(s)` : ''} ✓` : 'Não encontrei corridas nesse ficheiro.');
+  render();
+}
+
+/* ===================== PLANO ===================== */
+let editDay = null;
+function renderPlano() {
+  const order = [1,2,3,4,5,6,0];
+  let h = `<div class="hint">Plano inicial proposto pelo Claude. Toca num dia para o editar (nome, tipo, exercícios, séries × reps).</div>`;
+  for (const i of order) {
+    const p = DB.plan.days[i];
+    if (editDay === i) { h += planEditor(i, p); continue; }
+    h += `<div class="card plan-day ${p.type}" onclick="editDay=${i};render()">
+      <div class="row" style="justify-content:space-between"><b>${DOW[i][0].toUpperCase()+DOW[i].slice(1)}</b><span class="tag">${p.type==='gym'?'Ginásio':p.type==='run'?'Corrida':'Descanso'}</span></div>
+      <div style="font-size:18px;margin:4px 0">${esc(p.title)}</div>
+      ${p.notes ? `<div class="muted">${esc(p.notes)}</div>` : ''}
+      <div>${p.exercises.map(e => `<span class="pill">${esc(e.name)} · ${esc(e.target)}</span>`).join('')}</div></div>`;
+  }
+  h += `<div class="card stack"><div class="lbl">Cópia de segurança (os dados ficam só neste telemóvel)</div>
+    <button style="width:100%" onclick="exportData()">⬇️ Exportar dados (ficheiro)</button>
+    <label style="display:block"><span class="muted">Importar cópia:</span> <input type="file" accept=".json,application/json" onchange="importData(this.files[0])"></label>
+    <button class="ghost" style="width:100%" onclick="resetPlan()">Repor plano original (mantém os registos)</button></div>`;
+  $app.innerHTML = h;
+}
+function planEditor(i, p) {
+  return `<div class="card plan-day ${p.type} stack">
+    <b>${DOW[i][0].toUpperCase()+DOW[i].slice(1)}</b>
+    <input id="pdTitle" value="${esc(p.title)}" placeholder="Nome do treino">
+    <select id="pdType"><option value="gym" ${p.type==='gym'?'selected':''}>Ginásio</option><option value="run" ${p.type==='run'?'selected':''}>Corrida</option><option value="rest" ${p.type==='rest'?'selected':''}>Descanso</option></select>
+    <textarea id="pdNotes" placeholder="Notas (opcional)">${esc(p.notes)}</textarea>
+    <div class="lbl">Exercícios</div>
+    ${p.exercises.map((e,k) => `<div class="row"><input data-exn="${k}" value="${esc(e.name)}" style="flex:2"><input data-ext="${k}" value="${esc(e.target)}" style="flex:1">
+      <button class="ghost" onclick="moveEx(${i},${k},-1)">↑</button><button class="ghost" onclick="delEx(${i},${k})">✕</button></div>`).join('')}
+    <div class="row"><input id="newExN" placeholder="Novo exercício" style="flex:2"><input id="newExT" placeholder="3 × 10" style="flex:1"><button onclick="addEx(${i})">+</button></div>
+    <div class="row"><button class="acc" style="flex:1" onclick="savePlanDay(${i})">Guardar</button><button style="flex:1" onclick="editDay=null;render()">Cancelar</button></div></div>`;
+}
+function collectDay(i) {
+  const p = DB.plan.days[i];
+  p.title = document.getElementById('pdTitle').value.trim() || p.title;
+  p.type = document.getElementById('pdType').value;
+  p.notes = document.getElementById('pdNotes').value.trim();
+  p.exercises.forEach((e,k) => {
+    e.name = document.querySelector(`[data-exn="${k}"]`).value.trim() || e.name;
+    e.target = document.querySelector(`[data-ext="${k}"]`).value.trim();
+  });
+}
+function addEx(i) {
+  collectDay(i);
+  const n = document.getElementById('newExN').value.trim(); if (!n) return;
+  DB.plan.days[i].exercises.push(ex(n, document.getElementById('newExT').value.trim() || '3 × 10')); save(); render();
+}
+function delEx(i,k) { collectDay(i); DB.plan.days[i].exercises.splice(k,1); save(); render(); }
+function moveEx(i,k,d) { collectDay(i); const a = DB.plan.days[i].exercises; if (k+d < 0) return; [a[k], a[k+d]] = [a[k+d], a[k]]; save(); render(); }
+function savePlanDay(i) { collectDay(i); editDay = null; save(); alertMsg('Plano guardado ✓'); render(); }
+function resetPlan() { if (!confirm('Repor o plano original? Os registos antigos mantêm-se mas podem deixar de aparecer ligados aos exercícios.')) return; DB.plan = defaultPlan(); save(); render(); }
+function exportData() {
+  const blob = new Blob([JSON.stringify(DB, null, 1)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `gym-backup-${today()}.json`; a.click();
+}
+function importData(f) {
+  if (!f) return; const r = new FileReader();
+  r.onload = () => { try { const d = JSON.parse(r.result); if (!d.plan) throw 0; if (!confirm('Substituir os dados atuais por esta cópia?')) return; DB = d; save(); alertMsg('Dados importados ✓'); render(); } catch(e) { alertMsg('Ficheiro inválido.'); } };
+  r.readAsText(f);
+}
+
+/* ===================== HISTÓRICO ===================== */
+function allExercises() {
+  const m = {}; for (const [i,p] of Object.entries(DB.plan.days)) for (const e of p.exercises) m[e.id] = { ...e, day:+i }; return m;
+}
+function renderHist() {
+  const exs = allExercises();
+  const dates = Object.keys(DB.sessions).filter(d => { const s = DB.sessions[d]; return s.done || Object.values(s.sets||{}).some(a => a.length); }).sort().reverse();
+  const done = dates.filter(d => DB.sessions[d].done).length;
+  let h = `<div class="card"><div class="row" style="text-align:center">
+    <div style="flex:1"><div class="lbl">Treinos concluídos</div><div class="big">${done}</div></div>
+    <div style="flex:1"><div class="lbl">Corridas</div><div class="big">${DB.runs.length}</div></div></div></div>`;
+  // recordes (peso máximo por exercício)
+  const prs = [];
+  for (const [id, e] of Object.entries(exs)) {
+    let best = null;
+    for (const d of Object.keys(DB.sessions)) for (const s of DB.sessions[d].sets?.[id] || []) if (s.kg != null && (!best || s.kg > best.kg || (s.kg === best.kg && s.reps > best.reps))) best = { ...s, date:d };
+    if (best) prs.push({ e, best });
+  }
+  if (prs.length) h += `<div class="card list"><div class="lbl">Recordes (peso máximo)</div>${prs.map(p => `<div class="item"><span>${esc(p.e.name)}</span><span><b>${fmtKg(p.best.kg)} kg</b> × ${p.best.reps} <span class="muted">${fmtShort(p.best.date)}</span></span></div>`).join('')}</div>`;
+  h += dates.length ? dates.map(d => {
+    const s = DB.sessions[d], pd = planDay(d);
+    const lines = Object.entries(s.sets||{}).filter(([,a]) => a.length).map(([id,a]) => `<div style="margin-top:6px"><b>${esc(exs[id]?.name || 'Exercício removido')}</b><div class="muted">${setsStr(a)}</div></div>`).join('');
+    return `<div class="card" onclick="viewDate='${d}';go('hoje')"><div class="row" style="justify-content:space-between"><b>${esc(pd.title)}</b>${s.done?'<span class="tag done">✓</span>':''}</div>
+      <div class="date">${fmtDate(d)}</div>${lines}${s.notes ? `<div class="muted" style="margin-top:6px">📝 ${esc(s.notes)}</div>` : ''}</div>`;
+  }).join('') : '<div class="card muted">Ainda não há treinos registados. Começa amanhã! 💪</div>';
+  $app.innerHTML = h;
+}
+
+/* ===================== ARRANQUE ===================== */
+// Antes do início do plano, abre logo no primeiro dia (terça 8 dez).
+go('hub');
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
