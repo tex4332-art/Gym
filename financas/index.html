@@ -204,8 +204,9 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 const S={D:ls.get('fin.data',null),code:ls.get('fin.code',''),who:ls.get('fin.who',null),queue:ls.get('fin.queue',[]),cat:null,catManual:false,edit:null,note:'',busy:false,online:null};
 
 async function api(body){
-  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:S.code,...body})});
-  const j=await r.json();
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
+  const r=await fetch(API,{signal:ac.signal,method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:S.code,...body})});
+  const j=await r.json();clearTimeout(to);
   if(!j.ok){if(j.err==='codigo'){S.code='';ls.set('fin.code','');showLogin('O código não está certo.')}throw{msg:j.err}}
   if(j.data){S.D=j.data;ls.set('fin.data',j.data)}
   return j;
@@ -338,7 +339,7 @@ $('v-mes').addEventListener('click',async e=>{const b=e.target.closest('[data-ad
   if(S.D[sec].some(x=>x.name.toLowerCase()===n.toLowerCase())){toast('Já existe');return}
   b.disabled=true;try{await api({a:'addline',tab:S.D.tab,sec,name:n});i.value='';mesKey='';toast('Juntado ✓');render()}catch(x){toast(x&&x.msg?x.msg:'Sem ligação')}finally{b.disabled=false}});
 $('l-form').addEventListener('submit',async e=>{e.preventDefault();S.code=$('l-code').value.trim();if(!S.code)return;$('l-msg').textContent='A confirmar…';
-  try{await api({a:'estado'});ls.set('fin.code',S.code);$('login').classList.add('hide');$('app').classList.remove('hide');render()}catch(x){if(!(x&&x.msg==='codigo'))$('l-msg').textContent='Sem ligação. Tenta outra vez.'}});
+  try{await api({a:'estado'});ls.set('fin.code',S.code);$('login').classList.add('hide');$('app').classList.remove('hide');render()}catch(x){if(!(x&&x.msg==='codigo'))$('l-msg').textContent='Não consegui ligar à folha. Se estás no Wi‑Fi de casa, experimenta com os dados móveis.'}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
 window.addEventListener('online',refresh);
 $('refresh').addEventListener('click',()=>{toast('A atualizar…');refresh()});
