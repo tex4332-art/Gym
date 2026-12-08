@@ -201,7 +201,25 @@ const fmtShort = s => fromIso(s).toLocaleDateString('pt-PT', { day:'2-digit', mo
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; };
 const fmtKg = n => (Math.round(n*10)/10).toLocaleString('pt-PT');
-const planDay = s => DB.plan.days[fromIso(s).getDay()];
+// Treino do dia: o do plano para esse dia da semana, ou outro que escolheste nesse dia (ex.: fazer na quarta o Peito e Tríceps de terça).
+const planIdx = s => { const o = DB.sessions[s]?.planIdx; return o != null && DB.plan.days[o] ? o : fromIso(s).getDay(); };
+const planDay = s => DB.plan.days[planIdx(s)];
+function dayPicker(d) {
+  const nat = fromIso(d).getDay(), cur = planIdx(d), seen = new Set();
+  const opts = [1,2,3,4,5,6,0].filter(i => { const p = DB.plan.days[i]; const k = p.type + '|' + p.title; if (i === nat || seen.has(k)) return false; seen.add(k); return true; });
+  return `<div class="row" style="margin-top:10px;align-items:center;gap:8px"><span class="muted" style="white-space:nowrap;font-size:14px">Treino:</span>
+    <select onchange="setDayPlan(this.value)" style="padding:6px 8px;font-size:14px">
+      <option value="${nat}" ${cur===nat?'selected':''}>Do plano: ${esc(DB.plan.days[nat].title)}</option>
+      ${opts.map(i => `<option value="${i}" ${cur===i?'selected':''}>${esc(DB.plan.days[i].title)} (de ${DOW[i]})</option>`).join('')}
+    </select></div>`;
+}
+function setDayPlan(v) {
+  const i = +v, d = viewDate, s = session(d);
+  const logged = Object.values(s.sets || {}).some(a => a.length);
+  if (logged && !confirm('Já registaste séries neste dia. Trocar o treino? As séries ficam guardadas no histórico.')) { render(); return; }
+  if (i === fromIso(d).getDay()) delete s.planIdx; else s.planIdx = i;
+  delete s.swaps; save(); render();
+}
 const session = s => (DB.sessions[s] ||= { sets:{}, done:false, notes:'' });
 
 function lastSetsFor(exId, before) {
@@ -393,6 +411,7 @@ function renderHoje() {
         ${ses?.done ? '<span class="tag done">✓ Treino concluído</span>' : `<span class="tag">${pd.type==='gym'?'Ginásio':pd.type==='run'?'Corrida':'Descanso'}</span>`}
       </div>
       <button class="round" onclick="shiftDay(1)">›</button></div>
+      ${d >= DB.plan.start ? dayPicker(d) : ''}
       ${!isToday ? `<div style="text-align:center;margin-top:8px"><button class="small" onclick="viewDate=today();render()">Voltar a hoje</button></div>` : ''}
     </div>`;
   if (d < DB.plan.start) h += `<div class="hint">O plano começa ${fmtDate(DB.plan.start)}. Usa as setas para veres o que tens amanhã.</div>`;
