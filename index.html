@@ -704,31 +704,52 @@ let syncTimer = null;
 function scheduleSync() { const c = syncCfg(); if (!c.repo || !c.token) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 8000); }
 async function gh(path, opts = {}) {
   const c = syncCfg();
-  const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, { ...opts,
-    headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
-  return r;
+  // no-store: nunca usar uma resposta antiga em cache (senão o "sha" fica desatualizado e o GitHub responde 409)
+  return fetch(`https://api.github.com/repos/${c.repo}${path ? '/contents/' + path : ''}`, { ...opts, cache: 'no-store',
+    headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' } });
 }
+function ghErr(status, where) {
+  if (status === 401) return 'O token não é válido ou expirou. Gera um novo no GitHub e volta a ligar.';
+  if (status === 403) return 'O token não tem permissão. No GitHub, dá-lhe "Contents: Read and write" neste repositório.';
+  if (status === 404) return where === 'repo' ? 'Não encontrei o repositório. Confirma o nome (maiúsculas contam) e se o token tem acesso a ele.' : 'Ficheiro não encontrado.';
+  if (status === 409) return 'O GitHub recusou por conflito (409). Se o repositório estiver vazio, cria lá um README e tenta outra vez.';
+  if (status === 422) return 'O GitHub recusou os dados (422). Tenta "Copiar agora" outra vez.';
+  return 'Erro do GitHub (' + status + '). Tenta mais tarde.';
+}
+let syncing = false;
 async function syncNow(manual) {
   const c = syncCfg(); if (!c.repo || !c.token) { manual && alertMsg('Primeiro liga a cópia automática.'); return; }
-  if (!navigator.onLine) return;
+  if (!navigator.onLine) { manual && alertMsg('Sem internet. A cópia faz-se quando voltares a ter rede.'); return; }
+  if (syncing) return; syncing = true;
   try {
-    const cur = await gh('gym-dados.json');
-    if (cur.status === 401 || cur.status === 403) throw new Error('Token sem permissão ou expirado');
-    if (cur.status === 404 && !(await fetch(`https://api.github.com/repos/${c.repo}`, { headers: { Authorization: `Bearer ${c.token}` } })).ok) throw new Error('Repositório não encontrado');
-    const sha = cur.ok ? (await cur.json()).sha : undefined;
-    const body = { message: `Cópia ${today()}`, content: b64e(JSON.stringify(DB, null, 1)) };
-    if (sha) body.sha = sha;
-    const r = await gh('gym-dados.json', { method: 'PUT', body: JSON.stringify(body) });
-    if (!r.ok) throw new Error('Erro ' + r.status);
+    const repo = await gh('');
+    if (!repo.ok) throw new Error(ghErr(repo.status, 'repo'));
+    const content = b64e(JSON.stringify(DB, null, 1));
+    let last = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const cur = await gh('gym-dados.json');
+      if (cur.status === 401 || cur.status === 403) throw new Error(ghErr(cur.status));
+      // 404 = ficheiro ainda não existe; 409 = repositório vazio. Nos dois casos cria-se sem sha.
+      const sha = cur.ok ? (await cur.json()).sha : undefined;
+      const body = { message: `Cópia ${today()}`, content };
+      if (sha) body.sha = sha;
+      const r = await gh('gym-dados.json', { method: 'PUT', body: JSON.stringify(body) });
+      if (r.ok) { last = 0; break; }
+      last = r.status;
+      if (r.status !== 409 && r.status !== 422) break; // só repete em conflito de versão
+      await new Promise(res => setTimeout(res, 800));
+    }
+    if (last) throw new Error(ghErr(last));
     setSync({ last: new Date().toISOString(), err: '' });
     manual && alertMsg('Cópia guardada na nuvem ✓');
-  } catch (e) { setSync({ err: e.message }); manual && alertMsg('Falhou: ' + e.message); }
+  } catch (e) { setSync({ err: e.message === 'Failed to fetch' ? 'Sem ligação ao GitHub. Tenta mais tarde.' : e.message }); manual && alertMsg('Falhou: ' + syncCfg().err); }
+  finally { syncing = false; }
   if (tab === 'plano' || tab === 'hub') render();
 }
 async function restoreCloud() {
   if (!confirm('Substituir os dados deste telemóvel pela cópia da nuvem?')) return;
   try {
-    const r = await gh('gym-dados.json'); if (!r.ok) throw new Error('Sem cópia na nuvem (' + r.status + ')');
+    const r = await gh('gym-dados.json'); if (!r.ok) throw new Error(r.status === 404 || r.status === 409 ? 'Ainda não há cópia na nuvem.' : ghErr(r.status));
     const d = JSON.parse(b64d((await r.json()).content)); if (!d.plan) throw new Error('Cópia inválida');
     DB = d; localStorage.setItem(KEY, JSON.stringify(DB)); alertMsg('Dados restaurados ✓'); render();
   } catch (e) { alertMsg('Falhou: ' + e.message); }
