@@ -1,5 +1,5 @@
 // Guarda a app em cache para funcionar sem internet no ginásio.
-const CACHE = 'gym-v10';
+const CACHE = 'gym-v11';
 const FILES = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 // Só apaga caches antigas DESTA app (a app Finanças vive no mesmo site e tem as suas).

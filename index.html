@@ -873,6 +873,19 @@ function renderHist() {
 /* ===================== ARRANQUE ===================== */
 // Antes do início do plano, abre logo no primeiro dia (terça 8 dez).
 go('hub');
+// A app no iPhone pode ficar "adormecida" dias em segundo plano. Ao voltar:
+// 1) relê os dados guardados (nunca escrever por cima com uma cópia antiga em memória);
+// 2) se o dia mudou, volta ao hub e ao dia de hoje (para não registar o treino na data de ontem).
+let openedOn = today();
+function onResume() {
+  if (document.visibilityState !== 'visible') return;
+  if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  DB = load();
+  if (today() !== openedOn) { openedOn = today(); viewDate = today(); go('hub'); }
+  else render();
+}
+document.addEventListener('visibilitychange', onResume);
+window.addEventListener('pageshow', e => { if (e.persisted) onResume(); });
 { const c = syncCfg(); if (c.repo && c.token && (!c.last || Date.now() - new Date(c.last) > 864e5)) setTimeout(() => syncNow(false), 3000); }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
 </script>
